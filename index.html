@@ -1,0 +1,2259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RCM Distribuidora — Gestão de Pedidos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/entrar.css">
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- LOADING OVERLAY                                          -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="loading-overlay" class="loading-overlay">
+  <div class="loading-content">
+    <div class="processing-spinner"></div>
+    <p style="color:var(--text-light);font-size:14px;margin-top:4px">Conectando ao banco de dados...</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- NAVBAR                                                  -->
+<!-- ══════════════════════════════════════════════════════ -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <button class="hamburger-btn" id="hamburger-btn" onclick="toggleMenu()" aria-label="Menu">&#9776;</button>
+    <img class="nav-logo" src="img/logo-rcm.png" alt="RCM Distribuidora" onclick="navegarPara('dashboard')" title="Ir para a Visão geral">
+  </div>
+</nav>
+
+<!-- Overlay do menu lateral -->
+<div id="side-overlay" class="side-overlay" onclick="fecharMenu()"></div>
+
+<!-- Menu Lateral -->
+<div id="side-menu" class="side-menu">
+  <div class="side-logo" onclick="navegarPara('dashboard')" title="Ir para a Visão geral"><img src="img/logo-rcm.png" alt="RCM Distribuidora"></div>
+  <button class="nav-btn active" data-page="dashboard"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg><span>Visão geral</span></button>
+  <div class="nav-group">Comercial</div>
+  <button class="nav-btn" data-page="pedidos"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg><span>Pedidos</span></button>
+  <button class="nav-btn" data-page="produtos"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span>Produtos</span></button>
+  <button class="nav-btn" data-page="comissoes"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg><span>Comissões</span></button>
+  <div class="nav-group">Assistência</div>
+  <button class="nav-btn" data-page="assistencia-tecnica"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Assistência Técnica</span></button>
+  <button class="nav-btn" data-page="maquinas"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg><span>Máquinas</span></button>
+  <div class="nav-group">Estoque e compras</div>
+  <button class="nav-btn" data-page="estoque-catalogo"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span>Estoque</span></button>
+  <button class="nav-btn" data-page="estoque"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span>Estoque Usados</span></button>
+  <button class="nav-btn" data-page="fornecedores"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Fornecedores</span></button>
+  <div class="nav-group">Gestão</div>
+  <button class="nav-btn" data-page="tarefas"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Tarefas</span></button>
+  <button class="nav-btn" data-page="relatorios"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span>Relatórios</span></button>
+<div class="side-menu-footer">
+    <button class="nav-btn btn-exportar" onclick="exportarDados()"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg><span>Exportar Dados</span></button>
+  </div>
+</div>
+
+<main class="main-content">
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: DASHBOARD                                     -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-dashboard" class="page active">
+    <div class="page-header">
+      <h1>Visão geral</h1>
+      <span class="page-date" id="current-date"></span>
+    </div>
+
+    <div class="cards-grid dashboard-cards">
+      <!-- Linha 1: 4 cards -->
+      <div class="card card-orange card-link" onclick="navegarPara('tarefas')" title="Ver tarefas pendentes">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="dash-total-pendencias">0</span>
+          <span class="card-label">Tarefas</span>
+        </div>
+      </div>
+      <div class="card card-purple card-link" onclick="navegarPara('estoque')" title="Ver estoque de usados">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="dash-estoque-usados">R$ 0,00</span>
+          <span class="card-label">Estoque de Usados</span>
+        </div>
+      </div>
+      <div class="card card-red card-link" onclick="navegarPara('produtos')" title="Ver itens pendentes de entrega">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="dash-pendente-entrega">R$ 0,00</span>
+          <span class="card-label">Pendente de Entrega</span>
+        </div>
+      </div>
+      <div class="card card-purple card-link" onclick="navegarParaPedidosAbertos()" title="Ver pedidos em aberto">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="dash-recebimento-entrega">R$ 0,00</span>
+          <span class="card-label">Recebimentos na Entrega</span>
+        </div>
+      </div>
+      <!-- Linha 2, coluna esquerda: CRM (metade de cima) + Assistência Técnica (metade de baixo) -->
+      <div class="dash-col-esq">
+        <div class="card card-blue card-link" onclick="navegarPara('assistencia-tecnica')" title="Ver ordens de serviço">
+          <div class="card-icon"></div>
+          <div class="card-info">
+            <span class="card-value" id="dash-os-andamento">0</span>
+            <span class="card-label">OS em Andamento</span>
+            <span class="card-sub" id="dash-os-a-receber">A receber: R$ 0,00</span>
+          </div>
+        </div>
+      </div>
+      <!-- Linha 2: Total Vendido + Meta, centralizados -->
+      <div class="dash-mes-wrap">
+        <div class="card card-green card-link" onclick="navegarParaPedidosMes()" title="Ver pedidos do mês atual">
+          <div class="card-icon"></div>
+          <div class="card-info">
+            <span class="card-value" id="dash-total-mes">R$ 0,00</span>
+            <span class="card-label">Total Vendido no Mês</span>
+          </div>
+        </div>
+        <div id="dash-meta-container" class="meta-container">
+          <div class="meta-header">
+            <span class="meta-title">Meta Mensal de Vendas</span>
+            <span class="meta-percent" id="dash-meta-percent">0%</span>
+          </div>
+          <div class="meta-bar-wrap">
+            <div class="meta-bar-fill" id="dash-meta-bar"></div>
+          </div>
+          <div class="meta-info" id="dash-meta-info">R$ 0,00 de R$ 500.000,00</div>
+        </div>
+      </div>
+      <div id="dash-forn-card" class="card card-green card-link" onclick="navegarPara('fornecedores')" title="Ver saldo de fornecedores">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="dash-saldo-fornecedores">R$ 0,00</span>
+          <span class="card-label">Saldo Fornecedores</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="dash-meta-batida" class="meta-batida" style="display:none;">
+      META BATIDA!
+    </div>
+
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: PEDIDOS                                       -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-pedidos" class="page">
+    <div class="page-header">
+      <h1>Pedidos de Venda</h1>
+      <button class="btn-primary mob-hide-fab" onclick="navegarPara('upload')">&#43; Novo Pedido</button>
+    </div>
+
+    <button class="btn-filtrar" onclick="toggleFiltros('filtros-pedidos')">Filtros</button>
+    <div id="filtros-pedidos" class="filters-bar filtros-collapsible">
+      <div class="filter-group">
+        <label>Mês/Ano</label>
+        <select id="filter-mes"></select>
+      </div>
+      <div class="filter-group">
+        <label>Status</label>
+        <select id="filter-status">
+          <option value="">Todos</option>
+          <option value="aberto">Em Aberto</option>
+          <option value="parcial">Entrega Parcial</option>
+          <option value="entregue">Entregue</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Nota Fiscal</label>
+        <select id="filter-nf">
+          <option value="">Todos</option>
+          <option value="sim">NF Emitida</option>
+          <option value="nao">NF Pendente</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Cidade</label>
+        <input type="text" id="filter-cidade" class="search-input" list="lista-cidades-filtro" placeholder="Digite a cidade..." autocomplete="off">
+        <datalist id="lista-cidades-filtro"></datalist>
+      </div>
+      <div class="filter-group">
+        <label>Financeiro</label>
+        <select id="filter-fin">
+          <option value="">Todos</option>
+          <option value="nao">Financeiro não gerado</option>
+          <option value="sim">Financeiro gerado</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Buscar</label>
+        <input type="text" id="filter-busca" class="search-input" placeholder="Cliente ou nº do pedido...">
+      </div>
+      <button class="btn-secondary" onclick="limparFiltros()" style="align-self:flex-end">&#10005; Limpar</button>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table" id="pedidos-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-table="pedidos" data-col="numeroPedido">Nº Pedido</th>
+            <th class="sortable" data-table="pedidos" data-col="data">Data</th>
+            <th class="sortable" data-table="pedidos" data-col="cliente">Cliente</th>
+            <th class="sortable" data-table="pedidos" data-col="cidade">Cidade</th>
+            <th class="sortable" data-table="pedidos" data-col="valorTotal">Valor Total</th>
+            <th class="sortable" data-table="pedidos" data-col="status">Status</th>
+            <th class="sortable" data-table="pedidos" data-col="nf">NF</th>
+            <th class="sortable col-pasta" data-table="pedidos" data-col="financeiro">Financeiro</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="pedidos-tbody"></tbody>
+      </table>
+      <div id="pedidos-empty" class="empty-state" style="display:none">
+        Nenhum pedido encontrado com os filtros aplicados.
+      </div>
+    </div>
+
+    <!-- ─── Seção: Pedidos 100% Finalizados ───────────────────── -->
+    <div class="finalizados-divider">
+      <span>&#10003; Pedidos 100% Finalizados</span>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table table-finalizados" id="pedidos-fin-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-table="pedidosFin" data-col="numeroPedido">Nº Pedido</th>
+            <th class="sortable" data-table="pedidosFin" data-col="data">Data</th>
+            <th class="sortable" data-table="pedidosFin" data-col="cliente">Cliente</th>
+            <th class="sortable" data-table="pedidosFin" data-col="cidade">Cidade</th>
+            <th class="sortable" data-table="pedidosFin" data-col="valorTotal">Valor Total</th>
+            <th class="sortable" data-table="pedidosFin" data-col="status">Status</th>
+            <th class="sortable" data-table="pedidosFin" data-col="nf">NF</th>
+            <th class="sortable col-pasta" data-table="pedidosFin" data-col="financeiro">Financeiro</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="pedidos-fin-tbody"></tbody>
+      </table>
+      <div id="pedidos-fin-empty" class="empty-state finalizados-empty" style="display:none">
+        Nenhum pedido finalizado encontrado.
+      </div>
+    </div>
+
+    <button class="mob-fab" onclick="navegarPara('upload')">&#43; Novo Pedido</button>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: ASSISTÊNCIA TÉCNICA                           -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-assistencia-tecnica" class="page">
+    <div class="page-header">
+      <h1>Assistência Técnica</h1>
+      <button class="btn-primary mob-hide-fab" onclick="navegarPara('upload-os')">&#43; Nova OS</button>
+    </div>
+
+    <div class="cards-grid">
+      <div class="card card-blue">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="os-res-andamento">0</span>
+          <span class="card-label">OS em Andamento</span>
+        </div>
+      </div>
+      <div class="card card-red">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="os-res-a-receber">R$ 0,00</span>
+          <span class="card-label">Total a Receber</span>
+        </div>
+      </div>
+      <div class="card card-green">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="os-res-concluidas-mes">0</span>
+          <span class="card-label">OS Concluídas no Mês</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-filtrar" onclick="toggleFiltros('filtros-os')">Filtros</button>
+    <div id="filtros-os" class="filters-bar filtros-collapsible">
+      <div class="filter-group">
+        <label>Mês/Ano</label>
+        <select id="filter-os-mes"></select>
+      </div>
+      <div class="filter-group">
+        <label>Status</label>
+        <select id="filter-os-status">
+          <option value="">Todos</option>
+          <option value="em_andamento">Em Andamento</option>
+          <option value="concluido">Concluído</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Recebimento</label>
+        <select id="filter-os-recebimento">
+          <option value="">Todos</option>
+          <option value="aberto">Em Aberto</option>
+          <option value="parcial">Recebido Parcial</option>
+          <option value="recebido">Recebido</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Buscar</label>
+        <input type="text" id="filter-os-busca" class="search-input" placeholder="Cliente ou nº da OS...">
+      </div>
+      <button class="btn-secondary" onclick="limparFiltrosOS()" style="align-self:flex-end">&#10005; Limpar</button>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table" id="os-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-table="os" data-col="numeroOS">Nº OS</th>
+            <th class="sortable" data-table="os" data-col="data">Data</th>
+            <th class="sortable" data-table="os" data-col="cliente">Cliente</th>
+            <th class="sortable" data-table="os" data-col="cidade">Cidade</th>
+            <th class="sortable" data-table="os" data-col="valorTotal">Valor Total</th>
+            <th class="sortable col-receb" data-table="os" data-col="recebimentoEntrega">Receb. Entrega</th>
+            <th class="sortable" data-table="os" data-col="status">Status</th>
+            <th class="sortable" data-table="os" data-col="recebimento">Recebimento</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="os-tbody"></tbody>
+      </table>
+      <div id="os-empty" class="empty-state" style="display:none">
+        Nenhuma OS encontrada com os filtros aplicados.
+      </div>
+    </div>
+
+    <!-- ─── Seção: OS 100% Finalizadas ───────────────────── -->
+    <div class="finalizados-divider">
+      <span>&#10003; OS 100% Finalizadas</span>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table table-finalizados" id="os-fin-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-table="osFin" data-col="numeroOS">Nº OS</th>
+            <th class="sortable" data-table="osFin" data-col="data">Data</th>
+            <th class="sortable" data-table="osFin" data-col="cliente">Cliente</th>
+            <th class="sortable" data-table="osFin" data-col="cidade">Cidade</th>
+            <th class="sortable" data-table="osFin" data-col="valorTotal">Valor Total</th>
+            <th class="sortable" data-table="osFin" data-col="status">Status</th>
+            <th class="sortable" data-table="osFin" data-col="recebimento">Recebimento</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="os-fin-tbody"></tbody>
+      </table>
+      <div id="os-fin-empty" class="empty-state finalizados-empty" style="display:none">
+        Nenhuma OS finalizada encontrada.
+      </div>
+    </div>
+
+    <button class="mob-fab" onclick="navegarPara('upload-os')">&#43; Nova OS</button>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: NOVA ORDEM DE SERVIÇO (upload + formulário)  -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-upload-os" class="page">
+    <div class="page-header">
+      <h1>Nova Ordem de Serviço</h1>
+    </div>
+
+    <div class="upload-container">
+
+      <!-- Área de upload -->
+      <div id="upload-os-area" class="upload-area">
+        <div class="upload-icon"><svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></div>
+        <h3>Arraste o PDF aqui ou clique para selecionar</h3>
+        <p>O sistema extrai automaticamente os dados da Ordem de Serviço RCM</p>
+        <input type="file" id="pdf-os-input" accept=".pdf" style="display:none">
+        <button class="btn-primary" onclick="document.getElementById('pdf-os-input').click()">
+          Selecionar PDF
+        </button>
+        <div class="upload-manual-link">
+          Não tem PDF? <button onclick="preencherManualmenteOS()">Preencher manualmente</button>
+        </div>
+      </div>
+
+      <!-- Processando -->
+      <div id="pdf-os-processing" style="display:none" class="pdf-processing">
+        <div class="processing-spinner"></div>
+        <p>Lendo e processando PDF...</p>
+        <small style="color:var(--text-light)">Aguarde, isso pode levar alguns segundos.</small>
+      </div>
+
+      <!-- Formulário -->
+      <div id="os-form" style="display:none">
+        <div class="form-header">
+          <h2>Dados da OS</h2>
+          <span class="form-note">Verifique e corrija os dados se necessário</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nº da OS *</label>
+            <input type="text" id="f-os-numero" placeholder="Ex: 12345">
+          </div>
+          <div class="form-group">
+            <label>Data de Abertura *</label>
+            <input type="date" id="f-os-data">
+          </div>
+          <div class="form-group">
+            <label>Código do Cliente</label>
+            <input type="text" id="f-os-cliente-codigo" placeholder="Ex: 4227">
+          </div>
+          <div class="form-group">
+            <label>Nome do Cliente *</label>
+            <input type="text" id="f-os-cliente-nome" placeholder="Nome completo do cliente">
+          </div>
+          <div class="form-group">
+            <label>CNPJ do Cliente</label>
+            <input type="text" id="f-os-cliente-cnpj" placeholder="Ex: 51.935.398/0001-99">
+          </div>
+          <div class="form-group">
+            <label>Cidade</label>
+            <input type="text" id="f-os-cidade" placeholder="Ex: CANARANA - MT">
+          </div>
+          <div class="form-group">
+            <label>Total à Pagar (R$)</label>
+            <input type="text" id="f-os-valor-total" placeholder="Ex: 1.234,56">
+          </div>
+          <div class="form-group">
+            <label>Recebimento na Entrega (R$)</label>
+            <input type="text" id="f-os-recebimento" placeholder="Ex: 500,00">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Serviço(s) Solicitado(s) / Descrição</label>
+          <input type="text" id="f-os-descricao" placeholder="Descrição do serviço solicitado">
+        </div>
+
+        <div class="form-group">
+          <label>Técnicos que Realizaram</label>
+          <div class="com-checkboxes">
+            <label class="checkbox-label"><input type="checkbox" name="os-tec" value="Leonardo"> Leonardo</label>
+            <label class="checkbox-label"><input type="checkbox" name="os-tec" value="Luiz"> Luiz</label>
+            <label class="checkbox-label"><input type="checkbox" name="os-tec" value="Cássio"> Cássio</label>
+            <label class="checkbox-label"><input type="checkbox" name="os-tec" value="Osmildo"> Osmildo</label>
+            <label class="checkbox-label"><input type="checkbox" name="os-tec" value="Marco"> Marco</label>
+            <label class="checkbox-label"><input type="checkbox" name="os-tec" value="Rodrigo"> Rodrigo</label>
+            <label class="checkbox-label"><input type="checkbox" name="os-tec" value="RCM"> RCM</label>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Status</label>
+            <select id="f-os-status">
+              <option value="em_andamento">Em Andamento</option>
+              <option value="concluido">Concluído</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Recebimento</label>
+            <select id="f-os-status-recebimento">
+              <option value="aberto">Em Aberto</option>
+              <option value="parcial">Recebido Parcial</option>
+              <option value="recebido">Recebido</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Tabela de itens -->
+        <div class="itens-section">
+          <div class="itens-header">
+            <h3>Itens da OS</h3>
+            <button class="btn-secondary" onclick="adicionarItemManualOS()">&#43; Adicionar Item</button>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Descrição</th>
+                  <th>UN</th>
+                  <th>Qtde</th>
+                  <th>Vr Unit</th>
+                  <th>Valor Total</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="itens-os-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn-secondary" onclick="cancelarUploadOS()">&#8592; Cancelar</button>
+          <button class="btn-primary"   onclick="salvarOS()">Salvar OS</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: PRODUTOS                                      -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-produtos" class="page">
+    <div class="page-header">
+      <h1>Itens com Entrega Pendente</h1>
+      <span id="produtos-count" class="produtos-count-badge"></span>
+    </div>
+
+    <button class="btn-filtrar" onclick="toggleFiltros('filtros-produtos')">Filtros</button>
+    <div id="filtros-produtos" class="filters-bar filtros-collapsible">
+      <div class="filter-group">
+        <label>Mês/Ano</label>
+        <select id="prod-filter-mes"></select>
+      </div>
+      <div class="filter-group">
+        <label>Buscar</label>
+        <input type="text" id="prod-filter-cliente" class="search-input" placeholder="Cliente ou nº do pedido...">
+      </div>
+      <div class="filter-group">
+        <label>Status de Compra</label>
+        <select id="prod-filter-status-compra">
+          <option value="">Todos</option>
+          <option value="Em Estoque">Em Estoque</option>
+          <option value="Pedido Feito">Pedido Feito</option>
+          <option value="Falta Pedir">Falta Pedir</option>
+          <option value="Em Trânsito">Em Trânsito</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Descrição</label>
+        <input type="text" id="prod-filter-descricao" class="search-input" placeholder="Descrição do item...">
+      </div>
+      <div class="filter-group">
+        <label>Entregue</label>
+        <select id="prod-filter-entregue">
+          <option value="">Todos</option>
+          <option value="sim">Entregue</option>
+          <option value="nao">Não Entregue</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>NF Emitida</label>
+        <select id="prod-filter-nf">
+          <option value="">Todos</option>
+          <option value="sim">NF Emitida</option>
+          <option value="nao">NF Pendente</option>
+        </select>
+      </div>
+      <button class="btn-secondary" onclick="limparFiltrosProdutos()" style="align-self:flex-end">&#10005; Limpar</button>
+    </div>
+
+    <!-- ── Resumo por Produto ─────────────────────────────── -->
+    <div class="resumo-produto-section">
+      <div class="resumo-produto-header" onclick="toggleResumoProdutos()">
+        <span class="resumo-produto-titulo">Resumo por Produto</span>
+        <span id="resumo-produto-badge" class="resumo-produto-badge"></span>
+        <button class="resumo-produto-toggle" id="resumo-produto-toggle-btn">&#9660; Mostrar</button>
+      </div>
+      <div id="resumo-produto-body" class="resumo-produto-body" style="display:none">
+        <div class="table-wrapper">
+          <table class="data-table rel-table" id="resumo-produto-table">
+            <thead>
+              <tr>
+                <th class="th-sortable" onclick="ordenarResumoProdutos('codigo')">Código <span class="sort-arrow" id="rp-sort-codigo"></span></th>
+                <th class="th-sortable" onclick="ordenarResumoProdutos('descricao')">Descrição <span class="sort-arrow" id="rp-sort-descricao"></span></th>
+                <th class="th-sortable" onclick="ordenarResumoProdutos('quantidade')">Qtde Pendente <span class="sort-arrow" id="rp-sort-quantidade"></span></th>
+                <th class="th-sortable" onclick="ordenarResumoProdutos('valor')">Valor Total <span class="sort-arrow" id="rp-sort-valor"></span></th>
+              </tr>
+            </thead>
+            <tbody id="resumo-produto-tbody"></tbody>
+            <tfoot id="resumo-produto-tfoot"></tfoot>
+          </table>
+          <div id="resumo-produto-empty" class="empty-state" style="display:none">
+            Nenhum item pendente de entrega.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table" id="produtos-table">
+        <thead>
+          <tr>
+            <th class="th-sortable" data-col="numeroPedido" onclick="ordenarProdutos('numeroPedido')">Nº Pedido <span class="sort-arrow" id="sort-arrow-numeroPedido"></span></th>
+            <th class="th-sortable" data-col="data" onclick="ordenarProdutos('data')">Data <span class="sort-arrow" id="sort-arrow-data"></span></th>
+            <th class="th-sortable" data-col="cliente" onclick="ordenarProdutos('cliente')">Cliente <span class="sort-arrow" id="sort-arrow-cliente"></span></th>
+            <th class="th-sortable" data-col="cidade" onclick="ordenarProdutos('cidade')">Cidade <span class="sort-arrow" id="sort-arrow-cidade"></span></th>
+            <th class="th-sortable" data-col="codigo" onclick="ordenarProdutos('codigo')">Código <span class="sort-arrow" id="sort-arrow-codigo"></span></th>
+            <th class="th-sortable" data-col="descricao" onclick="ordenarProdutos('descricao')">Descrição <span class="sort-arrow" id="sort-arrow-descricao"></span></th>
+            <th class="th-sortable" data-col="quantidade" onclick="ordenarProdutos('quantidade')">Qtde Total <span class="sort-arrow" id="sort-arrow-quantidade"></span></th>
+            <th class="th-sortable" data-col="pendente" onclick="ordenarProdutos('pendente')">Qtde Pendente <span class="sort-arrow" id="sort-arrow-pendente"></span></th>
+            <th class="th-sortable" data-col="statusCompra" onclick="ordenarProdutos('statusCompra')">Status de Compra <span class="sort-arrow" id="sort-arrow-statusCompra"></span></th>
+            <th class="th-sortable" data-col="entregue" onclick="ordenarProdutos('entregue')">Entregue <span class="sort-arrow" id="sort-arrow-entregue"></span></th>
+            <th class="th-sortable" data-col="nfEmitida" onclick="ordenarProdutos('nfEmitida')">NF Emitida <span class="sort-arrow" id="sort-arrow-nfEmitida"></span></th>
+          </tr>
+        </thead>
+        <tbody id="produtos-tbody"></tbody>
+      </table>
+      <div id="produtos-empty" class="empty-state" style="display:none">
+        Todos os itens foram entregues! Nenhuma entrega pendente.
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: RESUMO                                        -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-resumo" class="page">
+    <div class="page-header">
+      <h1>Resumo Financeiro</h1>
+      <div class="header-actions">
+        <select id="resumo-mes-select"></select>
+        <button class="btn-secondary" onclick="exportarDados()">Exportar JSON</button>
+        <label class="btn-secondary" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+          Importar JSON
+          <input type="file" id="import-json" accept=".json" style="display:none" onchange="importarDados(event)">
+        </label>
+      </div>
+    </div>
+
+    <div class="cards-grid">
+      <div class="card card-blue">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="res-total-pedidos">0</span>
+          <span class="card-label">Total de Pedidos</span>
+        </div>
+      </div>
+      <div class="card card-green">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="res-total-vendido">R$ 0,00</span>
+          <span class="card-label">Total Vendido</span>
+        </div>
+      </div>
+      <div class="card card-orange">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="res-total-nf">R$ 0,00</span>
+          <span class="card-label">Total com NF Emitida</span>
+        </div>
+      </div>
+      <div class="card card-red">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="res-pendente">R$ 0,00</span>
+          <span class="card-label">Pendente de Entrega</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="resumo-details">
+      <div class="section">
+        <h2>Pedidos por Status</h2>
+        <div id="status-bars"></div>
+      </div>
+      <div class="section">
+        <h2>Top Clientes (por valor)</h2>
+        <div id="top-clientes"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: ESTOQUE USADOS                                -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-estoque" class="page">
+    <div class="page-header">
+      <h1>Estoque de Usados</h1>
+      <button class="btn-primary" onclick="abrirFormEstoque()">&#43; Adicionar Item</button>
+    </div>
+
+    <div class="cards-grid">
+      <div class="card card-blue">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="est-total-itens">0</span>
+          <span class="card-label">Total de Itens</span>
+        </div>
+      </div>
+      <div class="card card-purple">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="est-valor-total">R$ 0,00</span>
+          <span class="card-label">Valor Total em Estoque</span>
+        </div>
+      </div>
+      <div class="card card-green">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="est-valor-pronto">R$ 0,00</span>
+          <span class="card-label">Valor Pronto para Venda</span>
+        </div>
+      </div>
+      <div class="card card-orange">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="est-qtd-arrumar">0</span>
+          <span class="card-label">Precisam Arrumar</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="filters-bar">
+      <div class="filter-group">
+        <label>Filtrar por Status</label>
+        <select id="est-filter-status" onchange="renderizarEstoqueUsados()">
+          <option value="">Todos</option>
+          <option value="pronto">Pronto para Venda</option>
+          <option value="vendido">Vendido</option>
+          <option value="arrumar">Precisa Arrumar</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table" id="estoque-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-table="estoque" data-col="descricao">Descrição</th>
+            <th class="sortable" data-table="estoque" data-col="status">Status</th>
+            <th class="sortable" data-table="estoque" data-col="localizacao">Localização</th>
+            <th class="sortable" data-table="estoque" data-col="valor">Valor</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="estoque-tbody"></tbody>
+      </table>
+      <div id="estoque-empty" class="empty-state" style="display:none">
+        Nenhum item cadastrado. Clique em "+ Adicionar Item" para começar.
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: ESTOQUE DE PRODUTOS (catálogo)               -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-estoque-catalogo" class="page">
+    <div class="page-header">
+      <h1>Estoque de Produtos</h1>
+      <button class="btn-primary" onclick="abrirFormCatalogoProduto()">&#43; Novo Produto</button>
+    </div>
+
+    <div class="cards-grid">
+      <div class="card card-blue">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="cat-total-produtos">0</span>
+          <span class="card-label">Produtos Cadastrados</span>
+        </div>
+      </div>
+      <div class="card card-red">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="cat-zerado-negativo">0</span>
+          <span class="card-label">Estoque Zerado / Negativo</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table" id="cat-table">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Descrição</th>
+            <th>Qtde em Estoque</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="cat-tbody"></tbody>
+      </table>
+      <div id="cat-empty" class="empty-state" style="display:none">
+        Nenhum produto cadastrado. Clique em "+ Novo Produto" para começar.
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: NOVO PEDIDO (upload + formulário)            -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-upload" class="page">
+    <div class="page-header">
+      <h1>Novo Pedido de Venda</h1>
+    </div>
+
+    <div class="upload-container">
+
+      <!-- Área de upload -->
+      <div id="upload-area" class="upload-area">
+        <div class="upload-icon"><svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></div>
+        <h3>Arraste o PDF aqui ou clique para selecionar</h3>
+        <p>O sistema extrai automaticamente os dados do Pedido de Venda RCM</p>
+        <input type="file" id="pdf-input" accept=".pdf" style="display:none">
+        <button class="btn-primary" onclick="document.getElementById('pdf-input').click()">
+          Selecionar PDF
+        </button>
+        <div class="upload-manual-link">
+          Não tem PDF? <button onclick="preencherManualmente()">Preencher manualmente</button>
+        </div>
+      </div>
+
+      <!-- Processando -->
+      <div id="pdf-processing" style="display:none" class="pdf-processing">
+        <div class="processing-spinner"></div>
+        <p>Lendo e processando PDF...</p>
+        <small style="color:var(--text-light)">Aguarde, isso pode levar alguns segundos.</small>
+      </div>
+
+      <!-- Formulário -->
+      <div id="pedido-form" style="display:none">
+        <div class="form-header">
+          <h2>Dados do Pedido</h2>
+          <span class="form-note">Verifique e corrija os dados se necessário</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Nº do Pedido *</label>
+            <input type="text" id="f-numero" placeholder="Ex: 12345">
+          </div>
+          <div class="form-group">
+            <label>Data do Pedido *</label>
+            <input type="date" id="f-data">
+          </div>
+          <div class="form-group">
+            <label>Código do Cliente</label>
+            <input type="text" id="f-cliente-codigo" placeholder="Ex: 001">
+          </div>
+          <div class="form-group">
+            <label>Nome do Cliente *</label>
+            <input type="text" id="f-cliente-nome" placeholder="Nome completo do cliente">
+          </div>
+          <div class="form-group">
+            <label>CNPJ do Cliente</label>
+            <input type="text" id="f-cliente-cnpj" placeholder="Ex: 51.935.398/0001-99">
+          </div>
+          <div class="form-group">
+            <label>Cidade</label>
+            <input type="text" id="f-cidade" placeholder="Ex: CANARANA - MT">
+          </div>
+          <div class="form-group">
+            <label>Recebimento na Entrega (R$)</label>
+            <input type="text" id="f-pagamento" placeholder="Ex: 8.000,00">
+          </div>
+          <div class="form-group">
+            <label>Valor Total Líquido (R$)</label>
+            <input type="text" id="f-valor-total" placeholder="Ex: 1.234,56">
+          </div>
+        </div>
+
+        <!-- Agendar Montagem -->
+        <div class="montagem-row">
+          <label class="montagem-checkbox-label">
+            <input type="checkbox" id="f-agendar-montagem" checked onchange="toggleCampoMontagem()">
+            Agendar Montagem
+          </label>
+          <div id="f-montagem-wrapper" class="form-group montagem-data-group">
+            <label>Data da Montagem *</label>
+            <input type="date" id="f-data-montagem">
+          </div>
+        </div>
+
+        <!-- Tabela de itens -->
+        <div class="itens-section">
+          <div class="itens-header">
+            <h3>Itens do Pedido</h3>
+            <button class="btn-secondary" onclick="adicionarItemManual()">&#43; Adicionar Item</button>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Descrição</th>
+                  <th>Marca</th>
+                  <th>Qtde</th>
+                  <th>UN</th>
+                  <th>Vr Unit</th>
+                  <th>Valor Total</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="itens-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn-secondary" onclick="cancelarUpload()">&#8592; Cancelar</button>
+          <button class="btn-primary"   onclick="salvarPedido()">Salvar Pedido</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: TAREFAS                                        -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-tarefas" class="page">
+    <div class="page-header">
+      <h1>Tarefas</h1>
+      <button class="btn-primary mob-hide-fab" onclick="abrirFormTarefa()">&#43; Nova Tarefa</button>
+    </div>
+
+    <!-- ── Calendário Semanal ─────────────────────────── -->
+    <div class="cal-wrapper">
+      <div class="cal-header-bar">
+        <button class="cal-toggle-btn" onclick="toggleCalendario()">
+          <span id="cal-toggle-icon">&#9660;</span> Calendário Semanal
+        </button>
+      </div>
+      <div id="cal-section" style="display:none">
+        <div class="filters-bar cal-filters-bar">
+          <div class="filter-group">
+            <label>Responsável</label>
+            <select id="cal-filter-responsavel" onchange="renderizarCalendarioSemanal()">
+              <option value="">Todos</option>
+              <option value="Augusto">Augusto</option>
+              <option value="Riguel">Riguel</option>
+              <option value="Rodrigo">Rodrigo</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Categoria</label>
+            <select id="cal-filter-categoria" onchange="renderizarCalendarioSemanal()">
+              <option value="">Todas</option>
+              <option value="Escritório">Escritório</option>
+              <option value="Assistência">Assistência</option>
+              <option value="Garantia">Garantia</option>
+              <option value="Montagem">Montagem</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label>Status</label>
+            <select id="cal-filter-status" onchange="renderizarCalendarioSemanal()">
+              <option value="">Todos</option>
+              <option value="em_aberto">Em Aberto</option>
+              <option value="em_andamento">Em Andamento</option>
+              <option value="finalizado">Finalizado</option>
+            </select>
+          </div>
+        </div>
+        <div class="cal-nav-bar">
+          <div class="cal-nav cal-nav-desktop">
+            <button class="btn-secondary btn-cal-nav" onclick="navegarSemanaCalendario(-1)">&#60; Semana anterior</button>
+            <button class="btn-secondary btn-cal-nav" onclick="voltarHojeCalendario()">Hoje</button>
+            <button class="btn-secondary btn-cal-nav" onclick="navegarSemanaCalendario(1)">Semana seguinte &#62;</button>
+          </div>
+          <div class="cal-nav cal-nav-mobile">
+            <button class="btn-secondary btn-cal-nav" onclick="navegarDiaCalendario(-1)">&#60; Anterior</button>
+            <button class="btn-secondary btn-cal-nav" onclick="voltarHojeCalendario()">Hoje</button>
+            <button class="btn-secondary btn-cal-nav" onclick="navegarDiaCalendario(1)">Próximo &#62;</button>
+          </div>
+          <span id="cal-periodo-label" class="cal-periodo-label"></span>
+        </div>
+        <div id="cal-grid" class="cal-grid"></div>
+      </div>
+    </div>
+
+    <button class="btn-filtrar" onclick="toggleFiltros('filtros-tarefas')">Filtros</button>
+    <div id="filtros-tarefas" class="filters-bar filtros-collapsible">
+      <div class="filter-group">
+        <label>Status</label>
+        <select id="tarefa-filter-status" onchange="renderizarTarefas()">
+          <option value="">Todos</option>
+          <option value="em_aberto">Em Aberto</option>
+          <option value="em_andamento">Em Andamento</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Categoria</label>
+        <select id="tarefa-filter-categoria" onchange="renderizarTarefas()">
+          <option value="">Todas</option>
+          <option value="Escritório">Escritório</option>
+          <option value="Assistência">Assistência</option>
+          <option value="Garantia">Garantia</option>
+          <option value="Montagem">Montagem</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Responsável</label>
+        <select id="tarefa-filter-responsavel" onchange="renderizarTarefas()">
+          <option value="">Todos</option>
+          <option value="Augusto">Augusto</option>
+          <option value="Riguel">Riguel</option>
+          <option value="Rodrigo">Rodrigo</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table" id="tarefas-table">
+        <thead>
+          <tr>
+            <th class="th-sortable" onclick="ordenarTarefas('titulo')">Título <span class="sort-arrow" id="tarefa-sort-titulo"></span></th>
+            <th class="th-sortable" onclick="ordenarTarefas('categoria')">Categoria <span class="sort-arrow" id="tarefa-sort-categoria"></span></th>
+            <th class="th-sortable" onclick="ordenarTarefas('status')">Status <span class="sort-arrow" id="tarefa-sort-status"></span></th>
+            <th class="th-sortable" onclick="ordenarTarefas('responsavel')">Responsável <span class="sort-arrow" id="tarefa-sort-responsavel"></span></th>
+            <th class="th-sortable" onclick="ordenarTarefas('dataLimite')">Data Limite <span class="sort-arrow" id="tarefa-sort-dataLimite"></span></th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tarefas-tbody"></tbody>
+      </table>
+      <div id="tarefas-empty" class="empty-state" style="display:none">
+        Nenhuma tarefa encontrada. Clique em "+ Nova Tarefa" para começar.
+      </div>
+    </div>
+
+    <!-- ── Tarefas Finalizadas ─────────────────────────── -->
+    <div id="tarefas-fin-secao" style="display:none">
+      <div class="tarefas-fin-divisor">
+        <span class="tarefas-fin-divisor-label">Tarefas Finalizadas</span>
+      </div>
+
+      <div class="filters-bar">
+        <div class="filter-group">
+          <label>Status</label>
+          <span class="badge-fin-status">Finalizado</span>
+        </div>
+        <div class="filter-group">
+          <label>Categoria</label>
+          <select id="tarefa-fin-filter-categoria" onchange="renderizarTarefasFinalizadas()">
+            <option value="">Todas</option>
+            <option value="Escritório">Escritório</option>
+            <option value="Assistência">Assistência</option>
+            <option value="Garantia">Garantia</option>
+            <option value="Montagem">Montagem</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Responsável</label>
+          <select id="tarefa-fin-filter-responsavel" onchange="renderizarTarefasFinalizadas()">
+            <option value="">Todos</option>
+            <option value="Augusto">Augusto</option>
+            <option value="Riguel">Riguel</option>
+            <option value="Rodrigo">Rodrigo</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Busca por título</label>
+          <input type="text" id="tarefa-fin-busca" class="search-input" placeholder="Buscar tarefa..." oninput="renderizarTarefasFinalizadas()">
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="data-table tarefas-fin-table" id="tarefas-fin-table">
+          <thead>
+            <tr>
+              <th class="th-sortable" onclick="ordenarTarefasFinalizadas('titulo')">Título <span class="sort-arrow" id="tarefa-fin-sort-titulo"></span></th>
+              <th class="th-sortable" onclick="ordenarTarefasFinalizadas('categoria')">Categoria <span class="sort-arrow" id="tarefa-fin-sort-categoria"></span></th>
+              <th>Status</th>
+              <th class="th-sortable" onclick="ordenarTarefasFinalizadas('responsavel')">Responsável <span class="sort-arrow" id="tarefa-fin-sort-responsavel"></span></th>
+              <th class="th-sortable" onclick="ordenarTarefasFinalizadas('dataLimite')">Data Limite <span class="sort-arrow" id="tarefa-fin-sort-dataLimite"></span></th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tarefas-fin-tbody"></tbody>
+        </table>
+        <div id="tarefas-fin-empty" class="empty-state" style="display:none">
+          Nenhuma tarefa finalizada encontrada para os filtros selecionados.
+        </div>
+      </div>
+    </div>
+
+    <button class="mob-fab" onclick="abrirFormTarefa()">&#43; Nova Tarefa</button>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: CRM                                            -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-crm" class="page">
+    <div class="page-header">
+      <h1>CRM — Gestão de Clientes</h1>
+      <button class="btn-primary crm-desktop-new-btn" onclick="abrirFormClienteCRM()">&#43; Novo Cliente</button>
+    </div>
+
+    <div class="cards-grid">
+      <div class="card card-blue">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="crm-total-clientes">0</span>
+          <span class="card-label">Total de Clientes</span>
+        </div>
+      </div>
+      <div class="card card-green">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="crm-total-quentes">0</span>
+          <span class="card-label">Clientes Quentes</span>
+        </div>
+      </div>
+      <div class="card card-purple">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="crm-total-fechados">0</span>
+          <span class="card-label">Fechados</span>
+        </div>
+      </div>
+      <div class="card card-orange">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="crm-valor-total">R$ 0,00</span>
+          <span class="card-label">Valor Total Potencial</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filtros: toggle mobile -->
+    <button class="crm-filtrar-btn" onclick="toggleFiltrosCRM()">Filtrar <span id="crm-filtro-arrow">&#9660;</span></button>
+
+    <div id="crm-filters-wrapper" class="crm-filters-wrapper">
+      <div class="filters-bar">
+        <div class="filter-group">
+          <label>Status</label>
+          <select id="crm-filter-status" onchange="renderizarCRM()">
+            <option value="">Todos</option>
+            <option value="Quente">Quente</option>
+            <option value="Frio">Frio</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Responsável</label>
+          <select id="crm-filter-resp" onchange="renderizarCRM()">
+            <option value="">Todos</option>
+            <option value="Augusto">Augusto</option>
+            <option value="Riguel">Riguel</option>
+            <option value="Rodrigo">Rodrigo</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Buscar por nome</label>
+          <input type="text" id="crm-filter-busca" class="search-input"
+                 placeholder="Nome do cliente..." oninput="renderizarCRM()">
+        </div>
+        <button class="btn-secondary" onclick="limparFiltrosCRM()" style="align-self:flex-end">&#10005; Limpar</button>
+      </div>
+    </div>
+
+    <!-- Tabela desktop -->
+    <div class="table-wrapper crm-desktop-table">
+      <table class="data-table" id="crm-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-table="crm" data-col="nome">Nome do Cliente</th>
+            <th class="sortable crm-col-cidade" data-table="crm" data-col="cidade">Cidade</th>
+            <th class="sortable" data-table="crm" data-col="telefone">Número</th>
+            <th class="sortable" data-table="crm" data-col="valor">Valor</th>
+            <th class="sortable crm-col-resp" data-table="crm" data-col="responsavel" title="Responsável">Resp.</th>
+            <th class="sortable" data-table="crm" data-col="proximaTarefa">Próxima Tarefa</th>
+            <th class="sortable" data-table="crm" data-col="status">Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="crm-tbody"></tbody>
+      </table>
+      <div id="crm-empty" class="empty-state" style="display:none">
+        Nenhum cliente encontrado. Clique em "+ Novo Cliente" para começar.
+      </div>
+    </div>
+
+    <!-- Cards mobile: clientes ativos -->
+    <div id="crm-mobile-cards" class="crm-mobile-cards"></div>
+    <div id="crm-mobile-empty" class="empty-state crm-mobile-only" style="display:none">
+      Nenhum cliente encontrado.
+    </div>
+
+    <!-- ─── Seção: Clientes Fechados / Perdidos ──────────── -->
+    <div class="crm-fin-divider">
+      <span>Clientes Fechados / Perdidos</span>
+    </div>
+
+    <!-- Filtros fin: toggle mobile -->
+    <button class="crm-filtrar-btn" onclick="toggleFiltrosCRMFin()">Filtrar <span id="crm-fin-filtro-arrow">&#9660;</span></button>
+
+    <div id="crm-fin-filters-wrapper" class="crm-filters-wrapper">
+      <div class="filters-bar">
+        <div class="filter-group">
+          <label>Status</label>
+          <select id="crm-fin-filter-status" onchange="renderizarCRM()">
+            <option value="">Todos</option>
+            <option value="Fechado">Fechado</option>
+            <option value="Perdido">Perdido</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Responsável</label>
+          <select id="crm-fin-filter-resp" onchange="renderizarCRM()">
+            <option value="">Todos</option>
+            <option value="Augusto">Augusto</option>
+            <option value="Riguel">Riguel</option>
+            <option value="Rodrigo">Rodrigo</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Buscar por nome</label>
+          <input type="text" id="crm-fin-filter-busca" class="search-input"
+                 placeholder="Nome do cliente..." oninput="renderizarCRM()">
+        </div>
+        <button class="btn-secondary" onclick="limparFiltrosCRMFin()" style="align-self:flex-end">&#10005; Limpar</button>
+      </div>
+    </div>
+
+    <!-- Tabela desktop: fechados/perdidos -->
+    <div class="table-wrapper crm-desktop-table">
+      <table class="data-table" id="crm-fin-table">
+        <thead>
+          <tr class="crm-fin-thead-row">
+            <th class="sortable" data-table="crmFin" data-col="nome">Nome do Cliente</th>
+            <th class="sortable crm-col-cidade" data-table="crmFin" data-col="cidade">Cidade</th>
+            <th class="sortable" data-table="crmFin" data-col="telefone">Número</th>
+            <th class="sortable" data-table="crmFin" data-col="valor">Valor</th>
+            <th class="sortable crm-col-resp" data-table="crmFin" data-col="responsavel" title="Responsável">Resp.</th>
+            <th class="sortable" data-table="crmFin" data-col="proximaTarefa">Última Tarefa</th>
+            <th class="sortable" data-table="crmFin" data-col="status">Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="crm-fin-tbody"></tbody>
+      </table>
+      <div id="crm-fin-empty" class="empty-state" style="display:none">
+        Nenhum cliente fechado ou perdido encontrado.
+      </div>
+    </div>
+
+    <!-- Cards mobile: fechados/perdidos -->
+    <div id="crm-fin-mobile-cards" class="crm-mobile-cards"></div>
+    <div id="crm-fin-mobile-empty" class="empty-state crm-mobile-only" style="display:none">
+      Nenhum cliente fechado ou perdido encontrado.
+    </div>
+
+    <!-- FAB mobile: novo cliente -->
+    <button class="crm-fab" onclick="abrirFormClienteCRM()" title="Novo Cliente">&#43;</button>
+  </div>
+
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: COMISSÕES                                      -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-comissoes" class="page">
+    <div class="page-header">
+      <h1>Comissões</h1>
+      <div class="header-actions">
+        <span class="com-fechamento-info">Fechamento todo dia 1</span>
+        <div class="filter-group" style="flex-direction:row;align-items:center;gap:8px">
+          <label style="white-space:nowrap">Mês de referência:</label>
+          <select id="com-mes-select" onchange="renderizarComissoes()"></select>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESUMO MENSAL -->
+    <div class="com-resumo-section">
+      <div class="com-resumo-header">
+        <h2>Resumo — <span id="com-resumo-mes-label">—</span></h2>
+      </div>
+      <div class="com-resumo-tables">
+        <div class="com-table-wrap">
+          <h3>Gerentes</h3>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Comissão Vendas</th>
+                <th>Comissão Assistências</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="com-gerentes-tbody">
+              <tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:16px">Selecione um mês.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="com-table-wrap">
+          <h3>Técnicos</h3>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Montagens</th>
+                <th>Assistências</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="com-tecnicos-tbody">
+              <tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:16px">Selecione um mês.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SEÇÃO 1: VENDAS -->
+    <div class="com-section">
+      <div class="com-section-header">
+        <div>
+          <h2>Lançamento de Vendas</h2>
+          <small class="com-section-sub">Augusto: 2% do total &nbsp;|&nbsp; Rodrigo: 1% do total</small>
+        </div>
+      </div>
+      <div class="com-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Data *</label>
+            <input type="date" id="venda-data" onkeydown="navegarEnter(event,'venda-num-pedido')">
+          </div>
+          <div class="form-group">
+            <label>Número do Pedido</label>
+            <input type="text" id="venda-num-pedido" placeholder="Ex: 12345" onkeydown="navegarEnter(event,'venda-cliente')">
+          </div>
+          <div class="form-group">
+            <label>Cliente</label>
+            <input type="text" id="venda-cliente" placeholder="Nome do cliente" onkeydown="navegarEnter(event,'venda-valor')">
+          </div>
+          <div class="form-group">
+            <label>Valor Total de Vendas (R$) *</label>
+            <input type="text" id="venda-valor" placeholder="Ex: 150.000,00" oninput="atualizarPreviewVenda()" onkeydown="navegarEnter(event,null,salvarVendaComissao)">
+          </div>
+        </div>
+        <div class="com-form-preview" id="venda-preview" style="display:none">
+          <span>Comissão Augusto (2%): <strong id="prev-venda-augusto">—</strong></span>
+          <span>Comissão Rodrigo (1%): <strong id="prev-venda-rodrigo">—</strong></span>
+        </div>
+        <div><button class="btn-primary" onclick="salvarVendaComissao()">Salvar Lançamento</button></div>
+      </div>
+      <div class="table-wrapper com-table-inner">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Mês/Ano</th>
+              <th>Nº Pedido</th>
+              <th>Cliente</th>
+              <th>Data</th>
+              <th>Valor de Vendas</th>
+              <th>Comissão Augusto (2%)</th>
+              <th>Comissão Rodrigo (1%)</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="vendas-tbody"></tbody>
+        </table>
+        <div id="vendas-empty" class="empty-state" style="display:none">
+          Nenhum lançamento de vendas registrado.
+        </div>
+      </div>
+    </div>
+
+    <!-- SEÇÃO 2: ASSISTÊNCIAS -->
+    <div class="com-section">
+      <div class="com-section-header">
+        <div>
+          <h2>Lançamento de Assistências</h2>
+          <small class="com-section-sub">Líquido = 80% do bruto &nbsp;|&nbsp; Augusto: 5% do líquido total &nbsp;|&nbsp; Rodrigo: 10% do líquido total &nbsp;|&nbsp; Técnico: 10% (até R$2.499,99) · 12,5% (R$2.500–R$4.999,99) · 15% (≥ R$5.000) do seu líquido</small>
+        </div>
+      </div>
+      <div class="com-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Data *</label>
+            <input type="date" id="assist-data" onkeydown="navegarEnter(event,'assist-num-os')">
+          </div>
+          <div class="form-group">
+            <label>Número da OS</label>
+            <input type="text" id="assist-num-os" placeholder="Ex: OS-001" onkeydown="navegarEnter(event,'assist-cliente')">
+          </div>
+          <div class="form-group">
+            <label>Cliente</label>
+            <input type="text" id="assist-cliente" placeholder="Nome do cliente" onkeydown="navegarEnter(event,'assist-descricao')">
+          </div>
+          <div class="form-group">
+            <label>Descrição da OS *</label>
+            <input type="text" id="assist-descricao" placeholder="Descrição do serviço" onkeydown="navegarEnter(event,'assist-valor-bruto')">
+          </div>
+          <div class="form-group">
+            <label>Valor Bruto da OS (R$) *</label>
+            <input type="text" id="assist-valor-bruto" placeholder="Ex: 500,00" oninput="atualizarPreviewAssistencia()" onkeydown="navegarEnter(event,null,salvarAssistenciaComissao)">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Técnicos que Participaram</label>
+          <div class="com-checkboxes">
+            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Leonardo"> Leonardo</label>
+            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Luiz"> Luiz</label>
+            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Cássio"> Cássio</label>
+            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Osmildo"> Osmildo</label>
+            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Marco"> Marco</label>
+            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="RCM"> RCM</label>
+          </div>
+        </div>
+        <div class="com-form-preview" id="assist-preview" style="display:none">
+          <span>Valor Líquido (80%): <strong id="prev-assist-liquido">—</strong></span>
+        </div>
+        <div><button class="btn-primary" onclick="salvarAssistenciaComissao()">Salvar OS</button></div>
+      </div>
+      <div class="table-wrapper com-table-inner">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Mês/Ano</th>
+              <th>Nº OS</th>
+              <th>Cliente</th>
+              <th>Data</th>
+              <th>Descrição</th>
+              <th>Valor Bruto</th>
+              <th>Valor Líquido (80%)</th>
+              <th>Técnicos</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="assistencias-tbody"></tbody>
+        </table>
+        <div id="assistencias-empty" class="empty-state" style="display:none">
+          Nenhuma OS de assistência registrada.
+        </div>
+      </div>
+    </div>
+
+    <!-- SEÇÃO 3: MONTAGENS -->
+    <div class="com-section">
+      <div class="com-section-header">
+        <div>
+          <h2>Lançamento de Montagens</h2>
+          <small class="com-section-sub">Valor fixo por equipamento dividido igualmente entre os técnicos selecionados</small>
+        </div>
+      </div>
+      <div class="com-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Data *</label>
+            <input type="date" id="mont-data" onkeydown="navegarEnter(event,'mont-cliente')">
+          </div>
+          <div class="form-group">
+            <label>Cliente</label>
+            <input type="text" id="mont-cliente" placeholder="Nome do cliente" onkeydown="navegarEnter(event,null,salvarMontagemComissao)">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Equipamentos *</label>
+          <div class="mont-equip-table-wrap">
+            <table class="mont-equip-table">
+              <thead>
+                <tr>
+                  <th>Equipamento</th>
+                  <th style="width:80px">Qtd</th>
+                  <th style="width:110px">Valor Unit.</th>
+                  <th style="width:110px">Valor Total</th>
+                  <th style="width:36px"></th>
+                </tr>
+              </thead>
+              <tbody id="mont-equip-tbody"></tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3" class="mont-tfoot-label">Total Equipamentos:</td>
+                  <td id="mont-total-geral" class="mont-tfoot-val">R$ 0,00</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td colspan="3" class="mont-tfoot-label">Valor por Técnico:</td>
+                  <td id="mont-valor-por-tec" class="mont-tfoot-val mont-tfoot-tec">R$ 0,00</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+            <button type="button" class="btn-secondary mont-add-btn" onclick="adicionarLinhaEquipamento()">&#43; Adicionar Equipamento</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Técnicos que Participaram *</label>
+          <div class="com-checkboxes">
+            <label class="checkbox-label"><input type="checkbox" name="mont-tec" value="Leonardo" onchange="atualizarTotaisMontagem()"> Leonardo</label>
+            <label class="checkbox-label"><input type="checkbox" name="mont-tec" value="Luiz" onchange="atualizarTotaisMontagem()"> Luiz</label>
+            <label class="checkbox-label"><input type="checkbox" name="mont-tec" value="Cássio" onchange="atualizarTotaisMontagem()"> Cássio</label>
+            <label class="checkbox-label"><input type="checkbox" name="mont-tec" value="Osmildo" onchange="atualizarTotaisMontagem()"> Osmildo</label>
+            <label class="checkbox-label"><input type="checkbox" name="mont-tec" value="Marco" onchange="atualizarTotaisMontagem()"> Marco</label>
+          </div>
+        </div>
+        <div><button class="btn-primary" onclick="salvarMontagemComissao()">Salvar Montagem</button></div>
+      </div>
+      <div class="table-wrapper com-table-inner">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Mês/Ano</th>
+              <th>Cliente</th>
+              <th>Data</th>
+              <th>Equipamento</th>
+              <th>Valor Fixo</th>
+              <th>Técnicos</th>
+              <th>Valor por Técnico</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="montagens-tbody"></tbody>
+        </table>
+        <div id="montagens-empty" class="empty-state" style="display:none">
+          Nenhuma montagem registrada.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div><!-- /page-comissoes -->
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- PÁGINA: RELATÓRIOS                                    -->
+<div class="page" id="page-relatorios">
+  <div class="page-header">
+    <h1>Relatórios</h1>
+  </div>
+
+  <div class="rel-tipo-bar">
+    <button class="btn-rel-tipo active" id="btn-rel-comissoes" onclick="selecionarTipoRelatorio('comissoes')">Comissões</button>
+    <button class="btn-rel-tipo" id="btn-rel-vendas" onclick="selecionarTipoRelatorio('vendas')">Vendas</button>
+    <button class="btn-rel-tipo" id="btn-rel-assistencias" onclick="selecionarTipoRelatorio('assistencias')">Assistências</button>
+    <button class="btn-rel-tipo" id="btn-rel-produtos-pendentes" onclick="selecionarTipoRelatorio('produtos-pendentes')">Produtos Pendentes</button>
+    <button class="btn-rel-tipo" id="btn-rel-balanco" onclick="selecionarTipoRelatorio('balanco')">Balanço Patrimonial</button>
+  </div>
+
+  <!-- Filtros: Comissões -->
+  <div class="rel-filtros" id="filtros-comissoes">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Mês/Ano</label>
+        <input type="month" id="rel-mes">
+      </div>
+      <div class="form-group">
+        <label>Pessoa</label>
+        <select id="rel-pessoa">
+          <option value="">Selecione...</option>
+          <option value="Augusto">Augusto</option>
+          <option value="Rodrigo">Rodrigo</option>
+          <option value="Augusto + Rodrigo">Augusto + Rodrigo</option>
+          <option value="Leonardo">Leonardo</option>
+          <option value="Luiz">Luiz</option>
+          <option value="Cássio">Cássio</option>
+          <option value="Osmildo">Osmildo</option>
+          <option value="Marco">Marco</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn-primary" onclick="gerarRelatorio()">Gerar Relatório</button>
+    </div>
+  </div>
+
+  <!-- Filtros: Vendas -->
+  <div class="rel-filtros" id="filtros-vendas" style="display:none">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Mês/Ano</label>
+        <input type="month" id="rel-vendas-mes">
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="rel-vendas-status">
+          <option value="">Todos</option>
+          <option value="aberto">Em Aberto</option>
+          <option value="entregue">Entregue</option>
+          <option value="finalizado">Finalizado</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn-primary" onclick="gerarRelatorioVendas()">Gerar Relatório</button>
+    </div>
+  </div>
+
+  <!-- Filtros: Assistências -->
+  <div class="rel-filtros" id="filtros-assistencias" style="display:none">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Mês/Ano</label>
+        <input type="month" id="rel-assist-mes">
+      </div>
+      <div class="form-group">
+        <label>Técnico</label>
+        <select id="rel-assist-tecnico">
+          <option value="">Todos</option>
+          <option value="Leonardo">Leonardo</option>
+          <option value="Luiz">Luiz</option>
+          <option value="Cássio">Cássio</option>
+          <option value="Osmildo">Osmildo</option>
+          <option value="Marco">Marco</option>
+          <option value="RCM">RCM</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn-primary" onclick="gerarRelatorioAssistencias()">Gerar Relatório</button>
+    </div>
+  </div>
+
+  <!-- Filtros: Produtos Pendentes -->
+  <div class="rel-filtros" id="filtros-produtos-pendentes" style="display:none">
+    <div style="margin-top:4px">
+      <button class="btn-primary" onclick="gerarRelatorioProdutosPendentes()">Gerar Relatório</button>
+    </div>
+  </div>
+
+  <!-- Filtros: Balanço Patrimonial -->
+  <div class="rel-filtros" id="filtros-balanco" style="display:none">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Mês/Ano</label>
+        <input type="month" id="bp-mes-seletor" onchange="selecionarMesBalanco()">
+      </div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="btn-primary" onclick="abrirFormBalanco(null)">&#43; Novo Balanço</button>
+      <button class="btn-secondary" id="bp-btn-editar" style="display:none" onclick="editarBalanco()">Editar</button>
+      <button class="btn-primary" id="bp-btn-imprimir" style="display:none" onclick="imprimirBalancoAtual()">Imprimir</button>
+    </div>
+    <div id="bp-status-msg" style="margin-top:8px;font-size:13px;color:var(--text-muted)"></div>
+  </div>
+
+  <div id="rel-output" style="margin-top:20px"></div>
+</div><!-- /page-relatorios -->
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: FORNECEDORES                                  -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-fornecedores" class="page">
+    <div class="page-header">
+      <h1>Fornecedores</h1>
+    </div>
+
+    <!-- Cards de saldo por fornecedor -->
+    <div id="forn-saldo-cards" class="forn-saldo-cards"></div>
+
+    <!-- Abas de fornecedores -->
+    <div class="forn-tabs-bar">
+      <button class="forn-tab-btn active" data-forn="Krebs"      onclick="ativarFornTab('Krebs')">Krebs</button>
+      <button class="forn-tab-btn"        data-forn="Rota"       onclick="ativarFornTab('Rota')">Rota</button>
+      <button class="forn-tab-btn"        data-forn="Engecass"   onclick="ativarFornTab('Engecass')">Engecass</button>
+      <button class="forn-tab-btn"        data-forn="Prodmaster" onclick="ativarFornTab('Prodmaster')">Prodmaster</button>
+      <button class="forn-tab-btn"        data-forn="Cartech"    onclick="ativarFornTab('Cartech')">Cartech</button>
+    </div>
+
+    <!-- Painel dinâmico do fornecedor ativo -->
+    <div id="forn-panels-container"></div>
+  </div><!-- /page-fornecedores -->
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: MÁQUINAS                                      -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-maquinas" class="page">
+    <div class="page-header">
+      <h1>Máquinas</h1>
+      <button class="btn-primary mob-hide-fab" onclick="abrirModalNovaMaquina()">&#43; Nova Máquina</button>
+    </div>
+
+    <!-- Cards de resumo -->
+    <div class="cards-grid" id="maquinas-cards" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+      <div class="card card-blue">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="maq-total-servico">0</span>
+          <span class="card-label">Em Serviço</span>
+        </div>
+      </div>
+      <div class="card card-orange">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="maq-total-assistencia">0</span>
+          <span class="card-label">Assistência</span>
+        </div>
+      </div>
+      <div class="card card-green">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="maq-total-rcm">0</span>
+          <span class="card-label">RCM</span>
+        </div>
+      </div>
+      <div class="card card-purple">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="maq-total-garantia">0</span>
+          <span class="card-label">Garantia</span>
+        </div>
+      </div>
+      <div class="card card-red" id="maq-card-mais-tempo">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="maq-mais-tempo-dias">&#8212;</span>
+          <span class="card-label" id="maq-mais-tempo-desc">Mais tempo fora</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabela em serviço -->
+    <div class="maq-section-title">Máquinas em Serviço</div>
+    <div class="table-wrapper">
+      <table class="data-table" id="maquinas-servico-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-table="maqServico" data-col="descricao">Descrição</th>
+            <th class="sortable" data-table="maqServico" data-col="tipo">Tipo</th>
+            <th class="sortable" data-table="maqServico" data-col="fornecedor">Fornecedor</th>
+            <th class="sortable" data-table="maqServico" data-col="clienteOrigem">Cliente</th>
+            <th class="sortable" data-table="maqServico" data-col="dataEnvio">Data de Envio</th>
+            <th class="sortable" data-table="maqServico" data-col="diasFora">Dias Fora</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="maquinas-servico-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- Tabela concluídas -->
+    <div class="maq-section-title maq-concluidas-title">Máquinas Concluídas</div>
+
+    <!-- Filtros concluídas -->
+    <div class="filters-bar" style="margin-bottom:12px">
+      <div class="filter-group">
+        <label>Período — De</label>
+        <input type="date" id="maq-filtro-de" onchange="renderizarMaquinas()">
+      </div>
+      <div class="filter-group">
+        <label>Até</label>
+        <input type="date" id="maq-filtro-ate" onchange="renderizarMaquinas()">
+      </div>
+      <div class="filter-group">
+        <label>Fornecedor</label>
+        <select id="maq-filtro-fornecedor" onchange="renderizarMaquinas()">
+          <option value="">Todos</option>
+          <option>C&#237;cero</option>
+          <option>Salmon</option>
+          <option>Pintura</option>
+          <option>Amigo</option>
+          <option>Morcego</option>
+          <option>Hugo</option>
+          <option>Astepe</option>
+        </select>
+      </div>
+      <button class="btn-secondary" onclick="limparFiltrosMaquinas()">&#10005; Limpar</button>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table maq-concluidas-table" id="maquinas-concluidas-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-table="maqConcluidas" data-col="descricao">Descrição</th>
+            <th class="sortable" data-table="maqConcluidas" data-col="tipo">Tipo</th>
+            <th class="sortable" data-table="maqConcluidas" data-col="fornecedor">Fornecedor</th>
+            <th class="sortable" data-table="maqConcluidas" data-col="clienteOrigem">Cliente</th>
+            <th class="sortable" data-table="maqConcluidas" data-col="dataEnvio">Data de Envio</th>
+            <th class="sortable" data-table="maqConcluidas" data-col="dataRetorno">Data de Retorno</th>
+            <th class="sortable" data-table="maqConcluidas" data-col="diasFornecedor">Dias no Fornecedor</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="maquinas-concluidas-tbody"></tbody>
+      </table>
+    </div>
+
+    <button class="mob-fab" onclick="abrirModalNovaMaquina()">&#43; Nova Máquina</button>
+  </div><!-- /page-maquinas -->
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: LOCAÇÕES                                      -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-locacoes" class="page">
+    <div class="page-header">
+      <h1>Locações</h1>
+      <button class="btn-primary mob-hide-fab" onclick="abrirFormLocacao()">&#43; Novo Contrato</button>
+    </div>
+
+    <!-- Cards de resumo -->
+    <div class="cards-grid">
+      <div class="card card-green">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="loc-total-ativos">0</span>
+          <span class="card-label">Contratos Ativos</span>
+        </div>
+      </div>
+      <div class="card card-blue">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="loc-receita-mensal">R$ 0,00</span>
+          <span class="card-label">Receita Mensal</span>
+        </div>
+      </div>
+      <div class="card card-red">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="loc-total-atraso">0</span>
+          <span class="card-label">Contratos em Atraso</span>
+        </div>
+      </div>
+      <div class="card card-orange">
+        <div class="card-icon"></div>
+        <div class="card-info">
+          <span class="card-value" id="loc-valor-atraso">R$ 0,00</span>
+          <span class="card-label">Valor em Atraso</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filters-bar" style="margin-bottom:16px">
+      <div class="filter-group">
+        <label>Status</label>
+        <select id="loc-filter-status" onchange="renderizarLocacoes()">
+          <option value="">Todos</option>
+          <option value="Ativo">Ativo</option>
+          <option value="Em Atraso">Em Atraso</option>
+          <option value="Encerrado">Encerrado</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Buscar por cliente ou nº contrato</label>
+        <input type="text" id="loc-filter-busca" class="search-input"
+               placeholder="Cliente ou nº do contrato..." oninput="renderizarLocacoes()">
+      </div>
+      <button class="btn-secondary" onclick="limparFiltrosLocacoes()" style="align-self:flex-end">&#10005; Limpar</button>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table" id="locacoes-table">
+        <thead>
+          <tr>
+            <th class="sortable" data-table="locacoes" data-col="numeroContrato">Nº Contrato</th>
+            <th class="sortable" data-table="locacoes" data-col="clienteRazaoSocial">Cliente</th>
+            <th class="sortable" data-table="locacoes" data-col="cidade">Cidade</th>
+            <th class="sortable" data-table="locacoes" data-col="dataInicio">Data Início</th>
+            <th class="sortable" data-table="locacoes" data-col="dataTermino">Data Término</th>
+            <th>Itens</th>
+            <th class="sortable" data-table="locacoes" data-col="valorMensal">Valor Mensal</th>
+            <th class="sortable" data-table="locacoes" data-col="status">Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="locacoes-tbody"></tbody>
+      </table>
+      <div id="locacoes-empty" class="empty-state" style="display:none">
+        Nenhum contrato de locação encontrado. Clique em "+ Novo Contrato" para começar.
+      </div>
+    </div>
+
+    <button class="mob-fab" onclick="abrirFormLocacao()">&#43; Novo Contrato</button>
+  </div><!-- /page-locacoes -->
+
+  <!-- ════════════════════════════════════════════════════ -->
+  <!-- PÁGINA: FINANCEIRO                                    -->
+  <!-- ════════════════════════════════════════════════════ -->
+  <div id="page-financeiro" class="page">
+    <div class="page-header">
+      <h1>Financeiro</h1>
+    </div>
+
+    <div class="forn-tabs-bar fin-tabs-bar">
+      <button class="forn-tab-btn active" data-fin="pedidos" onclick="ativarFinTab('pedidos')">Pedidos a Receber</button>
+    </div>
+
+    <div id="fin-panel-pedidos" class="fin-panel"></div>
+  </div><!-- /page-financeiro -->
+
+</main>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- MODAL — Detalhes do pedido                               -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="modal-overlay" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Detalhes do Pedido</h2>
+      <button class="modal-close" onclick="fecharModal()">&#10005;</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- MODAL — Editar Montagem                                  -->
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- MODAL — Editar Venda                                     -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="modal-edit-venda" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Editar Lançamento de Venda</h2>
+      <button class="modal-close" onclick="fecharEditarVenda()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-venda-id">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Data *</label>
+          <input type="date" id="edit-venda-data">
+        </div>
+        <div class="form-group">
+          <label>Número do Pedido</label>
+          <input type="text" id="edit-venda-num-pedido" placeholder="Ex: 12345">
+        </div>
+        <div class="form-group">
+          <label>Cliente</label>
+          <input type="text" id="edit-venda-cliente" placeholder="Nome do cliente">
+        </div>
+        <div class="form-group">
+          <label>Valor Total de Vendas (R$) *</label>
+          <input type="text" id="edit-venda-valor" placeholder="Ex: 150.000,00">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharEditarVenda()">Cancelar</button>
+      <button class="btn-primary" onclick="salvarEdicaoVenda()">Salvar Alterações</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-edit-montagem" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Editar Montagem</h2>
+      <button class="modal-close" onclick="fecharEditarMontagem()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-mont-id">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Data *</label>
+          <input type="date" id="edit-mont-data">
+        </div>
+        <div class="form-group">
+          <label>Cliente</label>
+          <input type="text" id="edit-mont-cliente" placeholder="Nome do cliente">
+        </div>
+        <div class="form-group">
+          <label>Equipamento *</label>
+          <select id="edit-mont-equip" onchange="atualizarValorEdicaoMontagem()">
+            <option value="">Selecione...</option>
+            <option value="Elevador 4ton">Elevador 4ton — R$ 70,00</option>
+            <option value="Elevador 2,5ton">Elevador 2,5ton — R$ 50,00</option>
+            <option value="Alinhamento digital">Alinhamento digital — R$ 60,00</option>
+            <option value="Alinhamento computadorizado">Alinhamento computadorizado — R$ 80,00</option>
+            <option value="Alinhamento 3d">Alinhamento 3d — R$ 100,00</option>
+            <option value="Rampa">Rampa — R$ 100,00</option>
+            <option value="Balanceadora">Balanceadora — R$ 30,00</option>
+            <option value="Desmontadora">Desmontadora — R$ 50,00</option>
+            <option value="RTO">RTO — R$ 70,00</option>
+            <option value="Rede de Ar">Rede de Ar — valor livre</option>
+          </select>
+        </div>
+        <div class="form-group" id="edit-mont-valor-group" style="display:none">
+          <label>Valor Unitário *</label>
+          <input type="text" id="edit-mont-valor" placeholder="Ex: 150,00">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Técnicos que Participaram *</label>
+        <div class="com-checkboxes">
+          <label class="checkbox-label"><input type="checkbox" name="edit-mont-tec" value="Carlos"> Carlos</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-mont-tec" value="Leonardo"> Leonardo</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-mont-tec" value="Luiz"> Luiz</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-mont-tec" value="Cássio"> Cássio</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-mont-tec" value="Osmildo"> Osmildo</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-mont-tec" value="Marco"> Marco</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharEditarMontagem()">Cancelar</button>
+      <button class="btn-primary" onclick="salvarEdicaoMontagem()">Salvar Alterações</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- MODAL — Editar Assistência                               -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="modal-edit-assistencia" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Editar Assistência</h2>
+      <button class="modal-close" onclick="fecharEditarAssistencia()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-assist-id">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Data *</label>
+          <input type="date" id="edit-assist-data">
+        </div>
+        <div class="form-group">
+          <label>Número da OS</label>
+          <input type="text" id="edit-assist-num-os" placeholder="Ex: OS-001">
+        </div>
+        <div class="form-group">
+          <label>Cliente</label>
+          <input type="text" id="edit-assist-cliente" placeholder="Nome do cliente">
+        </div>
+        <div class="form-group">
+          <label>Descrição da OS *</label>
+          <input type="text" id="edit-assist-descricao" placeholder="Descrição do serviço">
+        </div>
+        <div class="form-group">
+          <label>Valor Bruto da OS (R$) *</label>
+          <input type="text" id="edit-assist-valor-bruto" placeholder="Ex: 500,00">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Técnicos que Participaram</label>
+        <div class="com-checkboxes">
+          <label class="checkbox-label"><input type="checkbox" name="edit-assist-tec" value="Carlos"> Carlos</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-assist-tec" value="Leonardo"> Leonardo</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-assist-tec" value="Luiz"> Luiz</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-assist-tec" value="Cássio"> Cássio</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-assist-tec" value="Osmildo"> Osmildo</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-assist-tec" value="Marco"> Marco</label>
+          <label class="checkbox-label"><input type="checkbox" name="edit-assist-tec" value="RCM"> RCM</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharEditarAssistencia()">Cancelar</button>
+      <button class="btn-primary" onclick="salvarEdicaoAssistencia()">Salvar Alterações</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- MODAL — Fornecedor: Novo/Editar Pagamento                -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="modal-forn-pagamento" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-forn-pag-title">+ Novo Pagamento</h2>
+      <button class="modal-close" onclick="fecharModalFornPagamento()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="forn-pag-id">
+      <input type="hidden" id="forn-pag-fornecedor">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Data *</label>
+          <input type="date" id="forn-pag-data">
+        </div>
+        <div class="form-group">
+          <label>Cliente *</label>
+          <input type="text" id="forn-pag-cliente" placeholder="Quem fez o pagamento">
+        </div>
+        <div class="form-group">
+          <label>Forma de Pagamento *</label>
+          <select id="forn-pag-forma">
+            <option value="">Selecione...</option>
+            <option>PIX</option>
+            <option>Cartão de Crédito</option>
+            <option>Boleto</option>
+            <option>Transferência</option>
+            <option>Link de Pagamento</option>
+            <option>Dinheiro</option>
+            <option>Cheque</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Valor Pago (R$) *</label>
+          <input type="text" id="forn-pag-valor-pago" placeholder="Ex: 1.500,00">
+        </div>
+        <div class="form-group">
+          <label>Valor Considerado (R$) *</label>
+          <input type="text" id="forn-pag-valor-considerado" placeholder="Ex: 1.450,00">
+        </div>
+        <div class="form-group">
+          <label>Observações</label>
+          <input type="text" id="forn-pag-obs" placeholder="Opcional">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharModalFornPagamento()">Cancelar</button>
+      <button class="btn-primary"   onclick="salvarFornPagamento()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- MODAL — Fornecedor: Novo/Editar Abatimento               -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="modal-forn-abatimento" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-forn-abt-title">+ Novo Abatimento</h2>
+      <button class="modal-close" onclick="fecharModalFornAbatimento()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="forn-abt-id">
+      <input type="hidden" id="forn-abt-fornecedor">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Data *</label>
+          <input type="date" id="forn-abt-data">
+        </div>
+        <div class="form-group">
+          <label>Valor do Abatimento (R$) *</label>
+          <input type="text" id="forn-abt-valor" placeholder="Ex: 500,00">
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label>Observações * <small style="font-weight:400;color:var(--text-muted)">(descreva o que foi comprado/retirado)</small></label>
+          <input type="text" id="forn-abt-obs" placeholder="Ex: Compra de peças — NF 1234">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharModalFornAbatimento()">Cancelar</button>
+      <button class="btn-primary"   onclick="salvarFornAbatimento()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- MODAL — Nova / Editar Máquina                            -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="modal-nova-maquina" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-maquina-title">&#43; Nova Máquina</h2>
+      <button class="modal-close" onclick="fecharModalNovaMaquina()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="maq-edit-id">
+      <div class="form-grid">
+        <div class="form-group" style="grid-column:1/-1">
+          <label>Foto da Máquina <small style="font-weight:400;color:var(--text-muted)">(opcional)</small></label>
+          <input type="file" id="maq-foto-input" accept="image/*" onchange="previewFotoMaquina(this)">
+          <div id="maq-foto-preview" style="margin-top:8px;display:none">
+            <img id="maq-foto-img" src="" alt="Preview" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);object-fit:contain">
+          </div>
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label>Descrição da Máquina *</label>
+          <input type="text" id="maq-descricao" placeholder="Ex: Elevador de Coluna 4t — Pneuservice">
+        </div>
+        <div class="form-group">
+          <label>Tipo *</label>
+          <select id="maq-tipo">
+            <option value="">Selecione...</option>
+            <option value="Assist&#234;ncia">Assist&#234;ncia</option>
+            <option value="RCM">RCM</option>
+            <option value="Garantia">Garantia</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Fornecedor onde está *</label>
+          <select id="maq-fornecedor">
+            <option value="">Selecione...</option>
+            <option value="C&#237;cero">C&#237;cero</option>
+            <option value="Salmon">Salmon</option>
+            <option value="Pintura">Pintura</option>
+            <option value="Amigo">Amigo</option>
+            <option value="Morcego">Morcego</option>
+            <option value="Hugo">Hugo</option>
+            <option value="Astepe">Astepe</option>
+            <option value="RCM Servi&#231;os">RCM Servi&#231;os</option>
+            <option value="RCM Distribuidora">RCM Distribuidora</option>
+            <option value="A&#231;o It&#225;lia">A&#231;o It&#225;lia</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Cliente de Origem</label>
+          <input type="text" id="maq-cliente-origem" placeholder="Nome do cliente (opcional)">
+        </div>
+        <div class="form-group">
+          <label>Data de Envio ao Fornecedor *</label>
+          <input type="date" id="maq-data-envio">
+        </div>
+        <div class="form-group">
+          <label>Custo do Serviço (R$) <small style="font-weight:400;color:var(--text-muted)">(opcional)</small></label>
+          <input type="text" id="maq-custo-servico" placeholder="Ex: 350,00">
+        </div>
+        <div class="form-group">
+          <label>Valor Cobrado do Cliente (R$) <small style="font-weight:400;color:var(--text-muted)">(opcional)</small></label>
+          <input type="text" id="maq-valor-cobrado" placeholder="Ex: 500,00">
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label>Observações</label>
+          <textarea id="maq-observacoes" rows="3" placeholder="Informações adicionais (opcional)" style="width:100%;resize:vertical;padding:8px;border:1px solid var(--border-dark);border-radius:var(--radius-sm);font-size:13px;font-family:inherit"></textarea>
+        </div>
+      </div>
+      <!-- Seção de anotações — preenchida via JS somente no modo edição -->
+      <div id="maq-edit-anotacoes-section"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharModalNovaMaquina()">Cancelar</button>
+      <button class="btn-primary" onclick="salvarMaquina()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- MODAL — Detalhes da Máquina                              -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="modal-detalhes-maquina" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Detalhes da Máquina</h2>
+      <button class="modal-close" onclick="fecharModalDetalhesMaquina()">&#10005;</button>
+    </div>
+    <div class="modal-body" id="modal-detalhes-maquina-body"></div>
+    <div class="modal-footer" id="modal-detalhes-maquina-footer"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- MODAL — Concluir Máquina (data de retorno)               -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="modal-concluir-maquina" class="modal-overlay" style="display:none">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <h2>Confirmar Retorno</h2>
+      <button class="modal-close" onclick="fecharModalConcluirMaquina()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="maq-concluir-id">
+      <p style="margin-bottom:16px;color:var(--text-light)">Informe a data em que a máquina retornou à RCM:</p>
+      <div class="form-group">
+        <label>Data de Retorno *</label>
+        <input type="date" id="maq-data-retorno">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharModalConcluirMaquina()">Cancelar</button>
+      <button class="btn-success" onclick="confirmarConcluirMaquina()">Confirmar Retorno</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- TOAST NOTIFICATIONS                                      -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div id="toast-container" class="toast-container"></div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- SCRIPTS                                                  -->
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- Banco: config.js diz qual (firebase hoje, supabase depois da virada); entrar.js é a tela de entrada. -->
+<script src="js/config.js"></script>
+<script src="js/entrar.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="libs/pdf.min.js"></script>
+<script src="js/storage-supabase.js"></script>
+<script src="js/pdf-extractor.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>

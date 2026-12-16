@@ -1,0 +1,136 @@
+/* entrar.css — tela de entrada (login), preto e branco, no padrão do visual de 14/12/2026 */
+
+/* Enquanto não entra, o sistema fica escondido atrás da tela de entrada. */
+html.rcm-bloqueado body > *:not(#rcm-entrar) { visibility: hidden; }
+
+.rcm-entrar {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #f7f7f8;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: #111;
+}
+
+.rcm-entrar-caixa {
+  width: 100%;
+  max-width: 380px;
+  background: #fff;
+  border: 1px solid #e7e7ea;
+  border-radius: 14px;
+  padding: 36px 32px 24px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .06);
+  display: flex;
+  flex-direction: column;
+}
+
+.rcm-entrar-logo { height: 34px; width: auto; align-self: flex-start; margin-bottom: 28px; }
+
+.rcm-entrar h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+  color: #111;
+}
+
+.rcm-entrar-sub { margin: 0 0 24px; font-size: 14px; line-height: 1.45; color: #52525b; }
+
+.rcm-entrar-campo { display: block; margin-bottom: 16px; }
+.rcm-entrar-campo > span {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111;
+  margin-bottom: 6px;
+}
+
+.rcm-entrar-linha { position: relative; }
+.rcm-entrar-linha input {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 44px 0 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  color: #111;
+  background: #fff;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.rcm-entrar-linha input:focus { border-color: #111; box-shadow: 0 0 0 3px rgba(17, 17, 17, .08); }
+
+.rcm-entrar-olho {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #8a8a93;
+  cursor: pointer;
+}
+.rcm-entrar-olho:hover { color: #111; background: #f4f4f5; }
+.rcm-entrar-olho svg { width: 18px; height: 18px; }
+
+.rcm-entrar-aviso { min-height: 20px; margin: 2px 0 12px; font-size: 13px; line-height: 1.4; color: #b42318; }
+.rcm-entrar-aviso.bom { color: #111; }
+.rcm-entrar-aviso:empty { margin: 0; min-height: 0; }
+
+.rcm-entrar-botao {
+  height: 46px;
+  border: 0;
+  border-radius: 10px;
+  background: #111;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s;
+}
+.rcm-entrar-botao:hover { background: #2a2a2a; }
+.rcm-entrar-botao:disabled { background: #8a8a93; cursor: wait; }
+
+.rcm-entrar-link {
+  margin-top: 14px;
+  align-self: center;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: #52525b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rcm-entrar-link:hover { color: #111; }
+
+.rcm-entrar-rodape {
+  margin: 24px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f2;
+  font-size: 12px;
+  color: #8a8a93;
+  text-align: center;
+}
+
+/* Botão Sair no fim do menu lateral */
+.side-menu .rcm-sair { margin-top: auto; }
+
+@media (max-width: 480px) {
+  .rcm-entrar { padding: 16px; align-items: flex-start; padding-top: 12vh; }
+  .rcm-entrar-caixa { padding: 28px 22px 20px; }
+}
