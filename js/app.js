@@ -204,6 +204,8 @@ function navegarPara(pagina) {
     case 'financeiro':       renderizarFinanceiro();      break;
     case 'upload':           resetarUpload();             break;
     case 'upload-os':        resetarUploadOS();           break;
+    default:  // abas novas (Bloco 1 em diante): clientes, funcionarios, fila, catalogo, orcamentos...
+      if (window.RCM_PAGINAS && typeof RCM_PAGINAS[pagina] === 'function') RCM_PAGINAS[pagina]();
   }
 }
 
