@@ -1,0 +1,34 @@
+/* efeitos.css — movimento do Sistema RCM, no ritmo do painel do Rodrigo (17/12/2026). Nenhuma cor nova.
+   O JS é o js/efeitos.js. Quem pede "menos movimento" no sistema operacional não vê nada disto. */
+:root { --rcm-mola: cubic-bezier(.22, 1, .36, 1); }
+
+/* card esperando a rolagem chegar nele (o js/efeitos.js tira a classe e faz ele surgir) */
+.rcm-aguarda { opacity: 0; }
+
+/* barras: enchem do zero, 1,2 s, como as do painel */
+.stat-bar-fill, .meta-bar-fill, .sub-barra-mini-fill { animation: rcm-enche 1.2s var(--rcm-mola) .35s both; }
+@keyframes rcm-enche { from { width: 0; } }
+
+/* mini zoom ao passar o mouse */
+@media (hover: hover) and (pointer: fine) {
+  .card, .pedido-card, .forn-saldo-card, .crm-mc {
+    transition: transform .3s var(--rcm-mola), box-shadow .3s var(--rcm-mola), border-color .15s;
+  }
+  .card:hover, .pedido-card:hover, .forn-saldo-card:hover, .crm-mc:hover { transform: translateY(-3px) scale(1.02); }
+  .btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning {
+    transition: transform .3s var(--rcm-mola), background-color .15s, box-shadow .15s, opacity .15s;
+  }
+  .btn-primary:hover, .btn-secondary:hover, .btn-success:hover, .btn-danger:hover, .btn-warning:hover { transform: translateY(-1px) scale(1.03); }
+  .btn-primary:active, .btn-secondary:active, .btn-success:active, .btn-danger:active, .btn-warning:active { transform: scale(.98); }
+  .nav-btn { transition: transform .3s var(--rcm-mola), background-color .15s, color .15s; }
+  .nav-btn:hover { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rcm-aguarda { opacity: 1; }
+  .stat-bar-fill, .meta-bar-fill, .sub-barra-mini-fill { animation: none; }
+  .card:hover, .pedido-card:hover, .forn-saldo-card:hover, .crm-mc:hover, .nav-btn:hover,
+  .btn-primary:hover, .btn-secondary:hover, .btn-success:hover, .btn-danger:hover, .btn-warning:hover { transform: none; }
+}
+
+@media print { .rcm-aguarda { opacity: 1 !important; } }
