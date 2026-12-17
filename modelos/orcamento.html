@@ -1,47 +1,52 @@
 <!DOCTYPE html>
 <!-- Modelo do ORÇAMENTO da RCM (Bloco 3, 16/12/2026). Um só modelo para a tela (js/orcamentos.js) e para o robô
      (RCM/ferramentas/sistema_rcm/orcamento_pdf.py). {{campo}} = texto; {{&campo}} = HTML pronto; o bloco entre ITEM e /ITEM repete por item.
-     Visual limpo (Rodrigo, 16/12 23h): cor só no logo; "entrega programada" não aparece; parcelas pelo js/pagamento.js. -->
+     Visual limpo (Rodrigo, 16/12 23h): cor só no logo; "entrega programada" não aparece; parcelas pelo js/pagamento.js.
+     Cabeçalho igual ao do Syndata, sem CNPJ nem inscrição, com o site; fonte Arial (Rodrigo, 17/12). -->
 <html lang="pt-BR"><head><meta charset="utf-8"><title>{{codigo}} · {{cliente_nome}} · RCM</title>
 <style>
-@page { size: A4; margin: 12mm 14mm; }
+@page { size: A4; margin: 10mm 12mm; }
 * { box-sizing: border-box; }
-:root { --tinta: #262b38; --cinza: #6f7683; --linha: #e4e6ea; --traco: #c8ccd4; }
-body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9.6pt; line-height: 1.42; color: var(--tinta); margin: 0; }
-.cab { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--traco); padding-bottom: 10px; margin-bottom: 14px; }
-.cab .logo { width: 36mm; }
-.cab .emp { text-align: right; font-size: 8pt; color: var(--cinza); line-height: 1.45; }
-.cab .emp b { color: var(--tinta); font-size: 8.6pt; font-weight: 600; }
-.tit { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
-.tit h1 { font-size: 16pt; font-weight: 600; margin: 0; }
-.tit .num { font-size: 11.5pt; font-weight: 600; color: var(--cinza); }
-.info { display: flex; gap: 22px; margin-bottom: 14px; }
-.info > div { flex: 1; font-size: 9pt; }
-.info > div.cli { flex: 3.4; }
-.rot { display: block; font-size: 8pt; color: var(--cinza); margin-bottom: 1px; }
-.cli .nome { font-weight: 600; font-size: 10.4pt; }
-table { width: 100%; border-collapse: collapse; font-size: 9.3pt; }
-th { text-align: left; font-weight: 600; font-size: 8pt; color: var(--cinza); border-bottom: 1px solid var(--traco); padding: 4px 6px; }
-td { border-bottom: 1px solid var(--linha); padding: 7px 6px; vertical-align: top; }
-td.q, th.q { text-align: center; width: 8%; }
-td.c, th.c { width: 10%; color: var(--cinza); }
-td.r, th.r { text-align: right; white-space: nowrap; width: 15%; }
+:root { --tinta: #1a1a1a; --cinza: #5f6368; --linha: #dcdfe3; --traco: #9aa0a6; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height: 1.38; color: var(--tinta); margin: 0; }
+a { color: inherit; text-decoration: none; }
+.cab { display: flex; align-items: center; gap: 14px; border: 1px solid #333; padding: 8px 14px; }
+.cab .logo { width: 38mm; flex: none; }
+.cab .razao { font-weight: 700; font-size: 10.6pt; letter-spacing: .2px; margin-bottom: 3px; }
+.cab .ln { display: flex; align-items: center; gap: 7px; font-size: 9.2pt; line-height: 1.5; }
+.cab .ln svg { width: 13px; height: 13px; flex: none; }
+.tit { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; margin: 10px 0 8px; }
+.tit h1 { grid-column: 2; font-size: 13.5pt; font-weight: 700; margin: 0; letter-spacing: .3px; }
+.tit .num { justify-self: end; font-size: 12.5pt; font-weight: 700; }
+.dados { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 9pt; }
+.dados td { padding: 2px 0; vertical-align: top; border: none; }
+.dados .r { font-weight: 700; white-space: nowrap; padding-right: 8px; width: 1%; }
+.dados .nome { font-weight: 700; font-size: 10.6pt; }
+.dados .dir { text-align: right; white-space: nowrap; width: 1%; padding-left: 16px; }
+.dados .dir b { margin-right: 6px; }
+.itens { width: 100%; border-collapse: collapse; font-size: 9.2pt; border-top: 1px solid #333; }
+.itens th { text-align: left; font-weight: 700; font-size: 8.6pt; border-bottom: 1px solid #333; padding: 5px 6px; }
+.itens td { border-bottom: 1px solid var(--linha); padding: 6px 6px; vertical-align: top; }
+.itens .q { text-align: center; width: 7%; }
+.itens .c { width: 9%; }
+.itens .r { text-align: right; white-space: nowrap; width: 14%; }
 tr { break-inside: avoid; }
-.tots { margin: 6px 0 0 auto; width: 44%; }
+.tots { margin: 6px 0 0 auto; width: 44%; border-collapse: collapse; }
 .tots td { border: none; padding: 2px 6px; }
-.tots tr.total td { font-size: 12.5pt; font-weight: 700; padding-top: 5px; }
-.bloco { margin-top: 16px; break-inside: avoid; }
-.bloco > .rot { border-bottom: 1px solid var(--traco); padding: 0 6px 3px; margin: 0; font-weight: 600; }
+.tots td.r { text-align: right; white-space: nowrap; }
+.tots tr.total td { font-size: 12pt; font-weight: 700; padding-top: 5px; border-top: 1px solid #333; }
+.bloco { margin-top: 14px; break-inside: avoid; }
+.bloco > .rot { display: block; font-weight: 700; border-bottom: 1px solid #333; padding: 0 6px 3px; }
 .pg { display: flex; gap: 12px; padding: 6px; border-bottom: 1px solid var(--linha); }
-.pg-f { flex: 0 0 32%; font-weight: 600; }
+.pg-f { flex: 0 0 32%; font-weight: 700; }
 .pg-d { flex: 1; }
 .pg-v { white-space: nowrap; text-align: right; }
 .pg-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 16px; padding: 6px; border-bottom: 1px solid var(--linha); font-size: 8.9pt; }
 .pg-ou { padding: 4px 6px; color: var(--cinza); border-bottom: 1px solid var(--linha); }
 .pg-t { padding: 6px; border-bottom: 1px solid var(--linha); }
-.obs { margin-top: 16px; padding: 0 6px; font-size: 8.3pt; color: var(--cinza); white-space: pre-line; }
-.rod { margin-top: 22px; padding: 0 6px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 9pt; break-inside: avoid; }
-.rod .at b { font-weight: 600; font-size: 10pt; }
+.obs { margin-top: 14px; padding: 0 6px; font-size: 8.4pt; color: var(--cinza); white-space: pre-line; }
+.rod { margin-top: 20px; padding: 0 6px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 9pt; break-inside: avoid; }
+.rod .at b { font-size: 10pt; }
 .rod .val { text-align: right; color: var(--cinza); font-size: 8.3pt; }
 .vazio { display: none; }
 </style></head><body>
@@ -53,33 +58,29 @@ tr { break-inside: avoid; }
     <text x="110" y="58" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-style="italic" font-size="58" fill="#fff">RCM</text>
     <text x="206" y="88" text-anchor="end" font-family="Arial, sans-serif" font-weight="700" font-size="17" letter-spacing="1.5" fill="#fff">DISTRIBUIDORA</text>
   </svg>
-  <div class="emp">
-    <b>RCM DISTRIBUIDORA DE MÁQUINAS, EQUIPAMENTOS, PEÇAS E SERVIÇOS LTDA</b><br>
-    CNPJ 05.582.129/0001-79 · IE 10.360.111-2<br>
-    Av. Independência, Qd 08 Lt 16, Jd Monte Cristo<br>
-    Aparecida de Goiânia – GO · CEP 74.968-350<br>
-    (62) 3287-7251 · WhatsApp (62) 99607-8515
+  <div>
+    <div class="razao">R C M DISTRIBUIDORA DE MAQUINAS E EQUIPAMENTOS</div>
+    <div class="ln"><svg viewBox="0 0 24 24"><path fill="#1a1a1a" d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>Av. Independência, QD.08 LT.16, Jardim Monte Cristo - Aparecida de Goiânia</div>
+    <div class="ln"><svg viewBox="0 0 24 24"><path fill="#1a1a1a" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>(62) 3282-3825</div>
+    <div class="ln"><svg viewBox="0 0 24 24"><path fill="#25d366" d="M12 1.5A10.4 10.4 0 0 0 3 17.2L1.6 22.4l5.4-1.4A10.4 10.4 0 1 0 12 1.5z"/><path fill="#fff" d="M8.7 6.6c-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.8.4s-1 1-1 2.5 1.1 2.9 1.2 3.1c.2.2 2.1 3.3 5.1 4.5 2.5 1 3 .8 3.6.7.5-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.4l-2.1-1c-.3-.1-.5-.2-.7.1l-.9 1.2c-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2z"/></svg>(62) 99607-8204</div>
+    <div class="ln"><svg viewBox="0 0 24 24"><g fill="none" stroke="#1a1a1a" stroke-width="1.9"><circle cx="12" cy="12" r="9.6"/><path d="M2.4 12h19.2M12 2.4c2.6 2.8 3.9 6 3.9 9.6s-1.3 6.8-3.9 9.6M12 2.4C9.4 5.2 8.1 8.4 8.1 12s1.3 6.8 3.9 9.6"/></g></svg>www.rcmdistribuidora.com.br</div>
   </div>
 </div>
 
 <div class="tit">
-  <h1>Orçamento</h1>
-  <div class="num">{{codigo}}</div>
+  <h1>ORÇAMENTO</h1>
+  <div class="num">Nº {{codigo}}</div>
 </div>
 
-<div class="info">
-  <div class="cli"><span class="rot">Cliente</span>
-    <span class="nome">{{cliente_nome}}</span><br>
-    {{cliente_doc}}<br>
-    {{cliente_end}}<br>
-    {{cliente_fone}}
-  </div>
-  <div><span class="rot">Data</span>{{data}}</div>
-  <div><span class="rot">Válido até</span>{{validade}}</div>
-</div>
+<table class="dados">
+  <tr><td class="r">Vendedor(a):</td><td>{{vendedor}}</td><td class="dir"><b>Data:</b>{{data}}</td></tr>
+  <tr><td class="r">Cliente:</td><td class="nome">{{cliente_nome}}</td><td class="dir"><b>Válido até:</b>{{validade}}</td></tr>
+  <tr><td class="r">Endereço:</td><td colspan="2">{{cliente_end}}</td></tr>
+  <tr><td class="r">Documento:</td><td>{{cliente_doc}}</td><td class="dir"><b>Telefone:</b>{{cliente_fone}}</td></tr>
+</table>
 
-<table>
-  <tr><th class="q">Qtd</th><th class="c">Código</th><th>Descrição</th><th class="r">Unitário</th><th class="r">Total</th></tr>
+<table class="itens">
+  <tr><th class="q">Qtde</th><th class="c">Código</th><th>Descrição dos itens</th><th class="r">Vr Unit.</th><th class="r">Valor Total</th></tr>
   <!--ITEM-->
   <tr><td class="q">{{qtd}}</td><td class="c">{{cod}}</td><td>{{descricao}}</td><td class="r">{{unit}}</td><td class="r">{{total}}</td></tr>
   <!--/ITEM-->
@@ -106,7 +107,7 @@ tr { break-inside: avoid; }
 <div class="obs {{cls_obs}}">{{observacao}}</div>
 
 <div class="rod">
-  <div class="at">Atenciosamente,<br><b>{{vendedor}}</b><br>RCM Distribuidora · WhatsApp (62) 99607-8515</div>
+  <div class="at">Atenciosamente,<br><b>{{vendedor}}</b><br>RCM Distribuidora</div>
   <div class="val">Orçamento válido até {{validade}}.<br>Preços sujeitos à disponibilidade de estoque.</div>
 </div>
 </body></html>
