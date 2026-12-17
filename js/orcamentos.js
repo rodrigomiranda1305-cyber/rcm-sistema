@@ -206,18 +206,19 @@
       ${sec(1, 'Cliente')}${cliHtml}
 
       ${sec(2, 'Itens')}
-      ${travado ? '' : `<input id="orc-item-busca" class="orc-in" placeholder="Item do catálogo: elevador 4t, 809, chave de roda..." autocomplete="off">
+      ${travado ? '' : `<input id="orc-item-busca" class="orc-in" placeholder="Busque o item (catálogo ou Syndata): elevador 4t, 809, chave de roda..." autocomplete="off">
       <div id="orc-item-res" class="orc-res"></div>`}
       <div class="table-wrapper" style="margin-top:8px"><table class="data-table">
         <thead><tr><th>Qtd</th><th>Item</th><th>Preço</th><th>Total</th><th></th></tr></thead>
-        <tbody>${linhas || '<tr><td colspan="5" class="empty-state">Nenhum item. Busque acima (o que não está no catálogo, cadastre na aba Catálogo).</td></tr>'}</tbody>
+        <tbody>${linhas || '<tr><td colspan="5" class="empty-state">Nenhum item. Busque acima: aparece o que está no catálogo e no Syndata.</td></tr>'}</tbody>
       </table></div>
 
       ${sec(3, 'Condições')}
       <div class="form-grid">
         <div class="form-group" style="grid-column:1/-1"><label>Forma de pagamento * (o orçamento não sai sem ela)</label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${PAGTOS.map(p => `<button type="button" class="${o.pagamento === p ? 'btn-primary' : 'btn-secondary'}" ${dis} onclick="RCM_ORC.campo('pagamento', '${p}')">${p}</button>`).join('')}</div>
-          <input value="${RCM.esc(o.pagamento || '')}" placeholder="ou escreva: boleto 3x, entrada + 10x no cartão..." ${dis} onchange="RCM_ORC.campo('pagamento', this.value)"></div>
+          <input value="${RCM.esc(o.pagamento || '')}" placeholder="ou escreva: boleto 3x · 1.000 no pix + 12x no cartão" ${dis} onchange="RCM_ORC.campo('pagamento', this.value)">
+          ${previa(o)}</div>
         <div class="form-group"><label>Vendedor</label><select ${dis} onchange="RCM_ORC.campo('vendedor', this.value ? Number(this.value) : null)">${vendOpts}</select></div>
         <div class="form-group"><label>WhatsApp do cliente (para enviar)</label>
           <input value="${RCM.esc(RCM.fone(whats))}" placeholder="(62) 9 9999-9999" inputmode="tel" ${dis} onchange="RCM_ORC.campo('whatsapp', RCM.so(this.value) || null)"></div>
@@ -294,14 +295,17 @@
     } catch (e) { res.innerHTML = `<p class="form-note">${RCM.esc(e.message)}</p>`; }
   }
 
-  async function buscarItem(texto) {
-    const res = el('orc-item-res');
-    if (!texto.trim()) { res.innerHTML = ''; return; }
+  let buscaN = 0;
+  async function buscarItem(texto) {  // catálogo e, embaixo, o que só está no Syndata (um clique puxa, conferindo antes)
+    const res = el('orc-item-res'), n = ++buscaN, t = texto.trim();
+    if (!t) { res.innerHTML = ''; return; }
     try {
-      const l = await RCM.q(RCM.sb().rpc('buscar_produtos', { texto: texto.trim(), limite: 8, cat: null }));
+      const [l, falta] = await Promise.all([RCM.q(RCM.sb().rpc('buscar_produtos', { texto: t, limite: 8, cat: null })), RCM_CATALOGO.noSyndata(t, 5)]);
+      if (n !== buscaN || !res.isConnected) return;
       res.innerHTML = l.map(p => `<div style="padding:6px 4px;border-bottom:1px solid var(--border,#eee);cursor:pointer;${p.ativo ? '' : 'opacity:.55'}" onclick="RCM_ORC.addItem(${p.codigo})">
           <strong>${p.codigo}</strong> · ${RCM.esc(p.nome)} · <strong>${RCM.moeda(p.preco_padrao)}</strong></div>`).join('')
-        || '<p class="form-note">Não está no catálogo. Cadastre na aba Catálogo (dá para copiar do Syndata em segundos).</p>';
+        || (falta.length ? '' : '<p class="form-note">Não achei no catálogo nem no Syndata. <a href="#" onclick="RCM_CATALOGO.criar(document.getElementById(\'orc-item-busca\').value, RCM_ORC.addItem); return false"><strong>Cadastrar agora</strong></a></p>');
+      res.innerHTML += RCM_CATALOGO.htmlSyndata(falta, 'RCM_ORC.addItem');
     } catch (e) { res.innerHTML = `<p class="form-note">Erro: ${RCM.esc(e.message)}</p>`; }
   }
 
@@ -375,6 +379,18 @@
     }
   }
 
+  // O pagamento escrito vira parcelas (js/pagamento.js), contadas da data do orçamento.
+  function parcelas(o) {
+    const d = new Date(o.criado_em), dia = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    return { html: RCM_PAGTO.html(o.pagamento, o.total, dia), aviso: RCM_PAGTO.ler(o.pagamento, o.total, dia).aviso };
+  }
+
+  function previa(o) {
+    if (!(o.pagamento || '').trim() || !(Number(o.total) > 0)) return '';
+    const p = parcelas(o);
+    return `<div class="pg-previa">${p.html}</div>${p.aviso ? `<small style="color:#b45309">${RCM.esc(p.aviso)}</small>` : ''}`;
+  }
+
   // ── PDF (o mesmo modelo do robô) ─────────────────────────────────────────────
   function dadosPdf({ o, itens, cli, vendedores }) {
     const c = cli || {};
@@ -393,7 +409,7 @@
       total_itens: RCM.moeda(ti), acrescimo_pct: String(acr).replace('.', ','), acrescimo: RCM.moeda(Math.round(ti * acr) / 100),
       desconto: RCM.moeda(des), frete: RCM.moeda(fr), total_geral: RCM.moeda(o.total),
       cls_sub: (acr || des || fr) ? '' : 'vazio', cls_acr: acr ? '' : 'vazio', cls_desc: des ? '' : 'vazio', cls_frete: fr ? '' : 'vazio',
-      pagamento: o.pagamento || 'A combinar', entrega: o.tipo_obs === 'retirada' ? 'Retirada em Goiânia' : 'Entrega programada',
+      pagamento_html: parcelas(o).html, entrega: 'Retirada em Goiânia', cls_entrega: o.tipo_obs === 'retirada' ? '' : 'vazio',
       observacao: o.observacao || '', cls_obs: o.observacao ? '' : 'vazio',
       vendedor: (vendedores.find(f => f.id === o.vendedor) || {}).nome || 'RCM Distribuidora',
     };

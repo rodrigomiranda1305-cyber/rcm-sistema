@@ -149,11 +149,11 @@ const RCM = {
     c = c || {};
     return [[c.logradouro, c.numero].filter(Boolean).join(', '), c.bairro, [c.cidade, c.uf].filter(Boolean).join('/')].filter(Boolean).join(' – ');
   },
-  // Modelo de PDF (modelos/*.html): {{campo}} e o bloco <!--ITEM-->. Igual ao preencher() do orcamento_pdf.py.
+  // Modelo de PDF (modelos/*.html): {{campo}}, {{&campo}} (HTML pronto) e o bloco <!--ITEM-->. Igual ao preencher() do orcamento_pdf.py.
   preencher(modelo, d) {
     const a = modelo.indexOf('<!--ITEM-->'), b = modelo.indexOf('<!--/ITEM-->');
     const bloco = modelo.slice(a + 11, b);
-    const troca = (t, obj) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => RCM.esc(obj[k] ?? ''));
+    const troca = (t, obj) => t.replace(/\{\{(&?)(\w+)\}\}/g, (_, cru, k) => cru ? (obj[k] ?? '') : RCM.esc(obj[k] ?? ''));
     let t = modelo.slice(0, a) + d.itens.map(it => troca(bloco, it)).join('') + modelo.slice(b + 12);
     t = troca(t, d);
     return t.replace(/(<br>\s*){2,}/g, '<br>').replace(/<br>\s*<\/div>/g, '</div>');

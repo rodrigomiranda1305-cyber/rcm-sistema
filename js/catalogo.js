@@ -23,7 +23,8 @@
         <div id="ctl-info" class="form-note" style="margin:8px 0 12px"></div>
         <div class="table-wrapper"><table class="data-table">
           <thead><tr><th>Código</th><th>Item</th><th>Preço</th><th>NCM / NFS-e</th><th>Syndata</th></tr></thead>
-          <tbody id="ctl-lista"></tbody></table></div>`;
+          <tbody id="ctl-lista"></tbody></table></div>
+        <div id="ctl-falta" class="orc-res"></div>`;
       const b = document.getElementById('ctl-busca');
       b.addEventListener('input', RCM.esperar(() => listar(), 250));
     }
@@ -46,19 +47,26 @@
     ultima = chave;
     const t0 = performance.now();
     try {
-      const lista = await RCM.q(RCM.sb().rpc('buscar_produtos', { texto, limite: 60, cat: divisao || null }));
+      const busca = cat => RCM.q(RCM.sb().rpc('buscar_produtos', { texto, limite: 60, cat: cat || null }));
+      let lista = await busca(divisao), fora = '';
+      if (!lista.length && texto && divisao) {  // nada nesta divisão: mostra o que houver nas outras
+        lista = await busca('');
+        if (lista.length) fora = ` (em ${DIV[divisao]}, nada)`;
+      }
       if (ultima !== chave) return;
       const cores = lista.length ? await RCM.q(RCM.sb().from('produto_cores').select('produto, cor, padrao')
         .in('produto', lista.map(p => p.codigo)).eq('ativo', true).order('padrao', { ascending: false })) : [];
       const porProd = {};
       for (const c of cores) (porProd[c.produto] = porProd[c.produto] || []).push(c.cor + (c.padrao ? '*' : ''));
       const ms = Math.round(performance.now() - t0);
-      const onde = divisao ? DIV[divisao] : 'todo o catálogo';
+      const onde = divisao && !fora ? DIV[divisao] : 'todo o catálogo' + fora;
       document.getElementById('ctl-info').textContent = texto
         ? `${lista.length} achado(s) em ${onde}, ${ms} ms`
         : `${lista.length} item(ns) em ${onde}. O catálogo cresce conforme o uso: use "+ Novo item" (dá para copiar do Syndata).`;
       document.getElementById('ctl-lista').innerHTML = lista.length ? lista.map(p => linha(p, porProd[p.codigo])).join('')
-        : `<tr><td colspan="5" class="empty-state">Nada aqui ainda. Use "+ Novo item".</td></tr>`;
+        : `<tr><td colspan="5" class="empty-state">${texto ? 'Não está no catálogo.' : 'Nada aqui ainda. Use "+ Novo item".'}</td></tr>`;
+      const falta = texto.length > 1 ? await noSyndata(texto, 8) : [];
+      if (ultima === chave) document.getElementById('ctl-falta').innerHTML = htmlSyndata(falta);
     } catch (e) {
       document.getElementById('ctl-info').textContent = 'Erro: ' + e.message;
     }
@@ -135,6 +143,7 @@
   }
 
   async function editar(codigo, cat) {
+    aoSalvar = null;
     try {
       let p = { categoria: cat || divisao || 'maquina', ativo: true };
       let cores = [];
@@ -146,7 +155,7 @@
       const corpo = `
         ${novo ? `
         <div style="display:flex;gap:16px;margin-bottom:10px">
-          ${Object.entries(UMA).map(([k, n]) => `<label><input type="radio" name="ctl-cat" ${p.categoria === k ? 'checked' : ''} onclick="RCM_CATALOGO.editar(null,'${k}')"> ${n}</label>`).join('')}
+          ${Object.entries(UMA).map(([k, n]) => `<label><input type="radio" name="ctl-cat" ${p.categoria === k ? 'checked' : ''} onclick="RCM_CATALOGO.trocarTipo('${k}')"> ${n}</label>`).join('')}
         </div>
         <div style="background:var(--bg-light,#f6f6f6);padding:10px 12px;border-radius:8px;margin-bottom:12px">
           <label style="font-weight:600">Copiar do Syndata (nome, NCM e preços; sem estoque)</label>
@@ -172,6 +181,59 @@
         setTimeout(() => b.focus(), 50);
       }
     } catch (e) { RCM.toast(e.message, 'error'); }
+  }
+
+  // ── Puxar do Syndata (catálogo, orçamento e OS) ────────────────────────────
+  // Um clique no item abre a ficha já preenchida; a pessoa confere, muda o que quiser e cadastra.
+  let aoSalvar = null;  // o que fazer com o item novo: pôr no orçamento ou na OS de onde ele foi puxado
+  const MAQUINA = /^(ELEVADOR|DESMONTADORA|BALANCEADORA|ALINHADOR|COMPRESSOR|PRENSA|GUINCHO|GIRAFA|MACACO|LAVADORA|RAMPA|GERADOR|PROPULSORA|CALIBRADOR|M[AÁ]QUINA)/i;
+  const tipoDe = s => s.natureza === 'S' ? 'servico' : MAQUINA.test(s.nome || '') ? 'maquina' : 'peca';
+
+  async function noSyndata(texto, limite = 5) {  // o que está lá e ainda não está no catálogo
+    const l = (await RCM.q(RCM.sb().rpc('buscar_syndata_produtos', { texto, limite: limite + 12 }))).filter(s => !s.bloqueado);
+    if (!l.length) return [];
+    const ja = await RCM.q(RCM.sb().from('produtos').select('codigo_syndata').in('codigo_syndata', l.map(s => s.codigo)));
+    const tem = new Set(ja.map(j => j.codigo_syndata));
+    return l.filter(s => !tem.has(s.codigo)).slice(0, limite);
+  }
+
+  function htmlSyndata(l, depois = 'null') {
+    if (!l.length) return '';
+    const preco = s => { const v = [s.preco_varejo, s.preco_atacado, s.preco_distrib].map(Number).filter(x => x > 0); return v.length ? RCM.moeda(Math.min(...v)) : 'sem preço'; };
+    return '<p class="form-note" style="margin:10px 0 2px">Só no Syndata. Clique para puxar; dá para mudar antes de salvar:</p>' + l.map(s =>
+      `<div style="padding:6px 4px;border-bottom:1px solid var(--border,#eee);cursor:pointer" onclick="RCM_CATALOGO.puxar(${s.codigo}, ${depois})">
+        <strong>${s.codigo}</strong> · ${RCM.esc(s.nome)} · <strong>${preco(s)}</strong></div>`).join('');
+  }
+
+  async function puxar(codigo, depois, cat) {
+    try {
+      const s = await RCM.q(RCM.sb().from('syndata_produtos').select('*').eq('codigo', codigo).single());
+      await editar(null, cat || tipoDe(s));
+      aoSalvar = depois || null;
+      achadosSyn = [s];
+      usarSyndata(0);
+      focarNome(true);
+    } catch (e) { RCM.toast(e.message, 'error'); }
+  }
+
+  async function criar(nome, depois, cat = 'peca') {  // não existe nem no Syndata: ficha nova com o que a pessoa digitou
+    await editar(null, cat);
+    aoSalvar = depois || null;
+    document.querySelector('#ctl-form [name=nome]').value = (nome || '').toUpperCase();
+    focarNome();
+  }
+
+  function focarNome(copiado) {  // já copiado: a caixa de copiar não serve mais, fica só o aviso
+    const b = document.getElementById('ctl-syn-busca');
+    if (copiado) b.style.display = b.previousElementSibling.style.display = 'none';
+    setTimeout(() => document.querySelector('#ctl-form [name=nome]')?.focus(), 120);
+  }
+
+  async function trocarTipo(k) {  // máquina, peça ou serviço, sem perder o que já está na ficha
+    const antes = [...document.querySelectorAll('#ctl-form [name]')].filter(c => c.type !== 'checkbox' && c.value).map(c => [c.name, c.value]);
+    const { codigo_syndata: cod, nome } = Object.fromEntries(antes);
+    await (cod ? puxar(Number(cod), aoSalvar, k) : criar(nome, aoSalvar, k));
+    for (const [n, v] of antes) { const c = document.querySelector(`#ctl-form [name=${n}]`); if (c) c.value = v; }
   }
 
   let achadosSyn = [];
@@ -206,7 +268,7 @@
     form.querySelector('[name=codigo_syndata]').value = s.codigo;
     form.dataset.syndata = s.codigo;
     document.getElementById('ctl-syn-res').innerHTML = `<p class="form-note">Copiado do Syndata <strong>${s.codigo}</strong> (fica com o mesmo código). ${s.tem_grade ? '<strong>Tem cor no Syndata: ponha as cores e o Cód Grade abaixo.</strong> ' : ''}Confira e aperte Cadastrar.</p>`;
-    if (s.natureza === 'S' && cat !== 'servico') RCM.toast('No Syndata isso é serviço. Se for, marque "Serviço" lá em cima e copie de novo.', 'info');
+    if (s.natureza === 'S' && cat !== 'servico') RCM.toast('No Syndata isso é serviço. Se for, marque "Serviço" lá em cima.', 'info');
   }
 
   async function salvar() {
@@ -229,8 +291,12 @@
         cod = r.codigo;
       }
       await salvarCores(cod);
+      const depois = aoSalvar;
+      aoSalvar = null;
       fecharModal();
       RCM.toast(codigo ? 'Item salvo' : `Item ${cod} cadastrado`, 'success');
+      if (depois) return depois(cod);
+      if (!document.getElementById('ctl-busca')) return;
       if (!codigo) {  // mostra o item que acabou de entrar
         document.getElementById('ctl-busca').value = String(cod);
         if (divisao && divisao !== reg.categoria) { dividir(reg.categoria); return; }
@@ -259,5 +325,5 @@
   }
 
   window.RCM_PAGINAS['catalogo'] = pagina;
-  window.RCM_CATALOGO = { dividir, listar, editar, salvar, maisCor, usarSyndata };
+  window.RCM_CATALOGO = { dividir, listar, editar, salvar, maisCor, usarSyndata, puxar, criar, trocarTipo, noSyndata, htmlSyndata };
 })();

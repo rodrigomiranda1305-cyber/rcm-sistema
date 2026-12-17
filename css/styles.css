@@ -3418,3 +3418,10 @@ select:focus, input:focus, textarea:focus {
 .orc-in { width: 100%; padding: 11px 13px; font-size: 15px; border: 1px solid #cfcfcf; border-radius: 8px; background: #fff; box-sizing: border-box; }
 .orc-in:focus { outline: none; border-color: #111; box-shadow: 0 0 0 3px rgba(0,0,0,.08); }
 .orc-res > div:hover { background: #f4f4f4; }
+/* parcelas calculadas, embaixo da forma de pagamento do orçamento */
+.pg-previa { margin-top: 8px; padding: 4px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 13px; }
+.pg-previa .pg { display: flex; gap: 12px; padding: 5px 0; flex-wrap: wrap; }
+.pg-previa .pg-f { flex: 0 0 200px; font-weight: 600; }
+.pg-previa .pg-d { flex: 1; }
+.pg-previa .pg-b { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 14px; padding-bottom: 6px; color: #555; }
+.pg-previa .pg-ou { color: #777; }

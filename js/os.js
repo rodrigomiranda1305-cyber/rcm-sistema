@@ -189,7 +189,7 @@
 
   // ── Serviços e peças ───────────────────────────────────────────────────────
   // Catálogo e Syndata juntos. Na frente vem serviço, e entre eles o mais usado nas OS que já existem.
-  // O que só existe no Syndata entra no catálogo com o clique; peça ou máquina, quem diz é a pessoa.
+  // O que só existe no Syndata abre a ficha do catálogo já preenchida (RCM_CATALOGO.puxar) e, salvo, entra na OS.
   async function buscarItem(texto) {
     const res = el('os-item-res'), n = ++buscaN;
     if (!texto.trim()) { res.innerHTML = ''; return; }
@@ -210,12 +210,9 @@
       ].sort((a, b) => (b.servico - a.servico) || ((usos[b.cod] || 0) - (usos[a.cod] || 0)) || (b.nosso - a.nosso) || (a.k - b.k)).slice(0, 10);
       res.innerHTML = lista.map(x => {
         const txt = `<strong>${x.cod}</strong> · ${RCM.esc(x.nome)} · <strong>${Number(x.preco) ? RCM.moeda(x.preco) : 'sem preço'}</strong>`;
-        const umClique = x.nosso || x.servico;
-        return `<div style="padding:6px 4px;border-bottom:1px solid var(--border,#eee);${umClique ? 'cursor:pointer' : ''}" ${umClique ? `onclick="${x.nosso ? `RCM_OS.addItem(${x.cod})` : `RCM_OS.addSyndata(${x.cod}, 'servico')`}"` : ''}>${txt}
-          ${x.nosso ? '' : `<small style="color:var(--text-light)">do Syndata, entra no catálogo${umClique ? '' : ' como:'}</small>`}
-          ${umClique ? '' : `<button type="button" class="btn-secondary" style="padding:3px 10px" onclick="RCM_OS.addSyndata(${x.cod}, 'peca')">peça</button>
-            <button type="button" class="btn-secondary" style="padding:3px 10px" onclick="RCM_OS.addSyndata(${x.cod}, 'maquina')">máquina</button>`}</div>`;
-      }).join('') || '<p class="form-note">Não achei. Use um serviço parecido e mude o texto na linha, ou cadastre na aba Catálogo.</p>';
+        return `<div style="padding:6px 4px;border-bottom:1px solid var(--border,#eee);cursor:pointer" onclick="${x.nosso ? `RCM_OS.addItem(${x.cod})` : `RCM_CATALOGO.puxar(${x.cod}, RCM_OS.addItem)`}">${txt}
+          ${x.nosso ? '' : '<small style="color:var(--text-light)">do Syndata: clique para puxar</small>'}</div>`;
+      }).join('') || '<p class="form-note">Não achei. Use um serviço parecido e mude o texto na linha, ou <a href="#" onclick="RCM_CATALOGO.criar(document.getElementById(\'os-item-busca\').value, RCM_OS.addItem, \'servico\'); return false"><strong>cadastre agora</strong></a>.</p>';
     } catch (e) { if (res.isConnected) res.innerHTML = `<p class="form-note">Erro: ${RCM.esc(e.message)}</p>`; }
   }
 
@@ -233,19 +230,6 @@
   async function addItem(codigo) {
     try { porNaOS(await RCM.q(RCM.sb().from('produtos').select('codigo, nome, unidade, categoria, preco_padrao').eq('codigo', codigo).single())); }
     catch (e) { RCM.toast(e.message, 'error'); }
-  }
-
-  async function addSyndata(codigo, categoria) {  // o mesmo que o rcm.py copiar_do_syndata faz
-    try {
-      const s = await RCM.q(RCM.sb().from('syndata_produtos').select('*').eq('codigo', codigo).single());
-      const servico = categoria === 'servico';
-      const novo = { codigo: s.codigo, codigo_syndata: s.codigo, categoria, origem: 'syndata',
-                     referencia: s.referencia, nome: s.nome, unidade: s.unidade || (servico ? 'SV' : 'UN'), preco_varejo: s.preco_varejo };
-      if (!servico) Object.assign(novo, { marca: s.marca, ncm: s.ncm, custo: s.custo, preco_atacado: s.preco_atacado, preco_distrib: s.preco_distrib });
-      const p = await RCM.q(RCM.sb().from('produtos').insert(novo).select('codigo, nome, unidade, categoria, preco_padrao').single());
-      RCM.toast(`${p.nome} entrou no catálogo (${{ servico: 'serviço', peca: 'peça', maquina: 'máquina' }[categoria]}).`, 'success');
-      porNaOS(p);
-    } catch (e) { RCM.toast(e.message, 'error'); }
   }
 
   function desenharItens() {
@@ -530,6 +514,6 @@
   }
 
   RCM_PAGINAS['os-editor'] = pagina;
-  window.RCM_OS = { nova, abrir, limpar, campo, tecnico, escolherCliente, trocarCliente, cnpj, addItem, addSyndata, item, tirar, salvar, html, pdf,
+  window.RCM_OS = { nova, abrir, limpar, campo, tecnico, escolherCliente, trocarCliente, cnpj, addItem, item, tirar, salvar, html, pdf,
                     seloNota, nota, nfCampo, nfVenc, nfCompletar, nfConferir, nfVoltar: formNota, nfEmitir };
 })();
