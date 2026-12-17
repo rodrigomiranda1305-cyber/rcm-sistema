@@ -2,14 +2,13 @@
 <!-- Modelo do ORÇAMENTO da RCM (Bloco 3, 16/12/2026). Um só modelo para a tela (js/orcamentos.js) e para o robô
      (RCM/ferramentas/sistema_rcm/orcamento_pdf.py). {{campo}} = texto; {{&campo}} = HTML pronto; o bloco entre ITEM e /ITEM repete por item.
      Visual limpo (Rodrigo, 16/12 23h): cor só no logo; "entrega programada" não aparece; parcelas pelo js/pagamento.js.
-     Cabeçalho igual ao do Syndata, sem CNPJ nem inscrição, com o site; fonte Arial (Rodrigo, 17/12). -->
+     Cabeçalho igual ao do Syndata, sem CNPJ nem inscrição e sem o site (o domínio vai mudar: pôr o novo aqui e na OS); fonte Arial (Rodrigo, 17/12). -->
 <html lang="pt-BR"><head><meta charset="utf-8"><title>{{codigo}} · {{cliente_nome}} · RCM</title>
 <style>
 @page { size: A4; margin: 10mm 12mm; }
 * { box-sizing: border-box; }
 :root { --tinta: #1a1a1a; --cinza: #5f6368; --linha: #dcdfe3; --traco: #9aa0a6; }
 body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height: 1.38; color: var(--tinta); margin: 0; }
-a { color: inherit; text-decoration: none; }
 .cab { display: flex; align-items: center; gap: 14px; border: 1px solid #333; padding: 8px 14px; }
 .cab .logo { width: 38mm; flex: none; }
 .cab .razao { font-weight: 700; font-size: 10.6pt; letter-spacing: .2px; margin-bottom: 3px; }
@@ -63,12 +62,11 @@ tr { break-inside: avoid; }
     <div class="ln"><svg viewBox="0 0 24 24"><path fill="#1a1a1a" d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>Av. Independência, QD.08 LT.16, Jardim Monte Cristo - Aparecida de Goiânia</div>
     <div class="ln"><svg viewBox="0 0 24 24"><path fill="#1a1a1a" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>(62) 3282-3825</div>
     <div class="ln"><svg viewBox="0 0 24 24"><path fill="#25d366" d="M12 1.5A10.4 10.4 0 0 0 3 17.2L1.6 22.4l5.4-1.4A10.4 10.4 0 1 0 12 1.5z"/><path fill="#fff" d="M8.7 6.6c-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.8.4s-1 1-1 2.5 1.1 2.9 1.2 3.1c.2.2 2.1 3.3 5.1 4.5 2.5 1 3 .8 3.6.7.5-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.4l-2.1-1c-.3-.1-.5-.2-.7.1l-.9 1.2c-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2z"/></svg>(62) 99607-8204</div>
-    <div class="ln"><svg viewBox="0 0 24 24"><g fill="none" stroke="#1a1a1a" stroke-width="1.9"><circle cx="12" cy="12" r="9.6"/><path d="M2.4 12h19.2M12 2.4c2.6 2.8 3.9 6 3.9 9.6s-1.3 6.8-3.9 9.6M12 2.4C9.4 5.2 8.1 8.4 8.1 12s1.3 6.8 3.9 9.6"/></g></svg>www.rcmdistribuidora.com.br</div>
   </div>
 </div>
 
 <div class="tit">
-  <h1>ORÇAMENTO</h1>
+  <h1>ORÇAMENTO (SEM VALOR FISCAL)</h1>
   <div class="num">Nº {{codigo}}</div>
 </div>
 
