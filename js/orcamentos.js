@@ -17,10 +17,6 @@
     const p = el('page-orcamentos');
     if (!p.dataset.montada) {
       p.dataset.montada = '1';
-      if (!el('orc-estilo')) document.head.insertAdjacentHTML('beforeend', `<style id="orc-estilo">
-        .orc-in{width:100%;padding:11px 13px;font-size:15px;border:1px solid #cfcfcf;border-radius:8px;background:#fff;box-sizing:border-box}
-        .orc-in:focus{outline:none;border-color:#111;box-shadow:0 0 0 3px rgba(0,0,0,.08)}
-        .orc-res>div:hover{background:#f4f4f4}</style>`);
       p.innerHTML = `
         <div id="orc-lista-tela">
           <div class="page-header">
@@ -242,7 +238,9 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 30px;padding-top:12px;border-top:1px solid var(--border,#e5e5e5)">
         <button class="btn-secondary" onclick="RCM_ORC.pdf()">Ver PDF / imprimir</button>
         ${travado ? '' : `<button class="btn-primary" onclick="RCM_ORC.enviar()">Enviar ao cliente (WhatsApp)</button>`}
-        ${['rascunho', 'enviado'].includes(o.situacao) ? `<button class="btn-success" onclick="RCM_ORC.situacao('aprovado')">Cliente aprovou</button>
+        ${o.situacao === 'virou_pedido' && o.pedido ? `<button class="btn-primary" onclick="RCM_PED.ver('${o.pedido}')">Ver o pedido</button>` : ''}
+        ${['rascunho', 'enviado', 'aprovado'].includes(o.situacao) && itens.length ? `<button class="btn-success" onclick="RCM_ORC.gerarPedido()">Gerar pedido</button>` : ''}
+        ${['rascunho', 'enviado'].includes(o.situacao) ? `<button class="btn-secondary" onclick="RCM_ORC.situacao('aprovado')">Cliente aprovou</button>
           <button class="btn-secondary" onclick="RCM_ORC.situacao('perdido')">Perdido</button>` : ''}
         ${['rascunho', 'enviado', 'perdido', 'aprovado'].includes(o.situacao) && o.situacao !== 'rascunho' ? `<button class="btn-secondary" onclick="RCM_ORC.situacao('rascunho')">Voltar a rascunho</button>` : ''}
         ${o.situacao === 'rascunho' ? `<button class="btn-danger-sm" onclick="RCM_ORC.situacao('cancelado')">Cancelar orçamento</button>` : ''}
@@ -284,35 +282,16 @@
 
   function trocarCliente() { campo('cliente', null); }
 
-  // Cliente novo direto no orçamento: Receita (com IE) em menos de 1 s, cadastra e já usa.
-  // O cadastro entra sozinho na fila "copiar para o Syndata" (gatilho do banco).
+  // Cliente novo direto no orçamento, pela Receita (RCM.clientePorCnpj, o mesmo da OS).
   async function cnpj(forcar) {
     const res = el('orc-cli-res');
-    const doc = RCM.so(el('orc-cli-busca').value);
-    if (doc.length !== 14) { res.innerHTML = '<p class="form-note">Digite os 14 números do CNPJ (com ou sem pontos).</p>'; return; }
     res.innerHTML = '<p class="form-note">Consultando a Receita...</p>';
-    const t0 = performance.now();
     try {
-      const ja = await RCM.q(RCM.sb().from('clientes').select('codigo, nome').eq('documento', doc).limit(1));
-      if (ja.length) { RCM.toast(`Já é cliente: ${ja[0].codigo} · ${ja[0].nome}`, 'success'); return escolherCliente(ja[0].codigo); }
-      const f = await RCM.cnpj(doc);
-      const ativa = /ativa/i.test(f.situacao_receita || '');
-      if (!ativa && !forcar) {
-        res.innerHTML = `<p class="form-note"><strong>${RCM.esc(f.nome)}</strong> · ${RCM.esc(f.cidade || '')}/${RCM.esc(f.uf || '')} ·
-          situação na Receita: <strong>${RCM.esc(f.situacao_receita || 'desconhecida')}</strong>.
-          <button class="btn-secondary" onclick="RCM_ORC.cnpj(true)">Cadastrar mesmo assim</button></p>`;
-        return;
-      }
-      const ficha = Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith('_')));
-      const c = await RCM.q(RCM.sb().from('clientes').insert({ ...ficha, origem: 'cnpj' }).select('codigo, nome').single());
-      const ms = Math.round(performance.now() - t0);
-      RCM.toast(`Cliente ${c.codigo} cadastrado pela Receita (${(ms / 1000).toFixed(1)} s)${f.ie ? ', IE ' + f.ie : ''}. Vai para o Syndata sozinho.`, 'success');
-      await escolherCliente(c.codigo);
-    } catch (e) {
-      const m = /CLIENTE JÁ CADASTRADO: código (\d+)/.exec(e.message);
-      if (m) return escolherCliente(Number(m[1]));
-      res.innerHTML = `<p class="form-note">Erro: ${RCM.esc(e.message)}</p>`;
-    }
+      const a = await RCM.clientePorCnpj(el('orc-cli-busca').value, forcar);
+      if (a.inativa) { res.innerHTML = RCM.avisoInativa(a.inativa, 'RCM_ORC.cnpj(true)'); return; }
+      RCM.toast(a.texto, 'success');
+      await escolherCliente(a.codigo);
+    } catch (e) { res.innerHTML = `<p class="form-note">${RCM.esc(e.message)}</p>`; }
   }
 
   async function buscarItem(texto) {
@@ -369,6 +348,17 @@
     if (s === 'cancelado') lista(); else abrir(atual);
   }
 
+  // O pedido nasce do orçamento (js/pedidos.js; a regra está no banco: orcamento_vira_pedido).
+  async function gerarPedido() {
+    try {
+      const { o } = await carregar(atual);
+      if (!(o.pagamento || '').trim()) throw new Error('Falta a forma de pagamento (campo em Condições).');
+      if (!(Number(o.total) > 0)) throw new Error('O orçamento está com o total zerado.');
+      if (!o.vendedor && !confirm('O orçamento está sem vendedor: o pedido não vai para o Syndata sem ele. Gerar mesmo assim?')) return;
+      RCM_PED.gerar(o.numero, o.total);
+    } catch (e) { RCM.toast(e.message, 'error'); }
+  }
+
   async function enviar() {
     try {
       const d = await carregar(atual);
@@ -388,7 +378,7 @@
   // ── PDF (o mesmo modelo do robô) ─────────────────────────────────────────────
   function dadosPdf({ o, itens, cli, vendedores }) {
     const c = cli || {};
-    const br = iso => iso ? new Date(String(iso).slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : '';
+    const br = iso => iso ? new Date(String(iso).length > 10 ? iso : iso + 'T12:00').toLocaleDateString('pt-BR') : '';  // com hora = instante: o dia daqui
     const end = [[c.logradouro, c.numero].filter(Boolean).join(', '), c.bairro, [c.cidade, c.uf].filter(Boolean).join('/')].filter(Boolean).join(' – ');
     let doc = RCM.doc(c.documento);
     doc = doc ? (RCM.so(c.documento).length === 14 ? 'CNPJ ' : 'CPF ') + doc : '';
@@ -409,22 +399,12 @@
     };
   }
 
-  // Igual ao preencher() do orcamento_pdf.py.
-  function preencher(modelo, d) {
-    const a = modelo.indexOf('<!--ITEM-->'), b = modelo.indexOf('<!--/ITEM-->');
-    const bloco = modelo.slice(a + 11, b);
-    const troca = (t, obj) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => RCM.esc(obj[k] ?? ''));
-    let t = modelo.slice(0, a) + d.itens.map(it => troca(bloco, it)).join('') + modelo.slice(b + 12);
-    t = troca(t, d);
-    return t.replace(/(<br>\s*){2,}/g, '<br>').replace(/<br>\s*<\/div>/g, '</div>');
-  }
-
   async function pdf() {
     const janela = window.open('', '_blank');  // abre já no clique (o navegador não bloqueia)
     try {
-      const [d, modelo] = await Promise.all([carregar(atual), fetch('modelos/orcamento.html', { cache: 'no-cache' }).then(r => r.text())]);
+      const [d, modelo] = await Promise.all([carregar(atual), RCM.modelo('orcamento')]);
       janela.document.open();
-      janela.document.write(preencher(modelo, dadosPdf(d)));
+      janela.document.write(RCM.preencher(modelo, dadosPdf(d)));
       janela.document.close();
       setTimeout(() => janela.print(), 400);
     } catch (e) { janela.close(); RCM.toast(e.message, 'error'); }
@@ -432,9 +412,8 @@
 
   window.RCM_PAGINAS['orcamentos'] = pagina;
   async function html() {  // o HTML do PDF sem abrir janela (teste e conferência)
-    const modelo = await fetch('modelos/orcamento.html', { cache: 'no-cache' }).then(r => r.text());
-    return preencher(modelo, dadosPdf(await carregar(atual)));
+    return RCM.preencher(await RCM.modelo('orcamento'), dadosPdf(await carregar(atual)));
   }
 
-  window.RCM_ORC = { cnpj, html, lista, filtrar, novo, abrir, trocarCliente, escolherCliente, addItem, item, tirar, campo, situacao, enviar, pdf };
+  window.RCM_ORC = { cnpj, html, lista, filtrar, novo, abrir, trocarCliente, escolherCliente, addItem, item, tirar, campo, situacao, gerarPedido, enviar, pdf };
 })();

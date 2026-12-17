@@ -454,6 +454,7 @@ function renderizarPedidos() {
   pedidos = filtrarEntradaFinanceiro(pedidos);
   if (buscaS)   pedidos = pedidos.filter(p =>
     (p.numeroPedido || '').toLowerCase().includes(buscaS) ||
+    (p.numeroSistema || '').toLowerCase().includes(buscaS) ||
     (p.cliente?.nome || '').toLowerCase().includes(buscaS) ||
     (p.cliente?.codigo || '').toLowerCase().includes(buscaS)
   );
@@ -494,15 +495,15 @@ function renderizarPedidos() {
     if (!p.pastaFinanceira) rowClass += ' row-sem-fin';
     return `
     <tr class="${rowClass}">
-      <td data-label="Nº Pedido"><strong>#${p.numeroPedido || '—'}</strong></td>
+      <td data-label="Nº Pedido"><strong style="white-space:nowrap">#${RCM.esc(p.numeroPedido || '—')}</strong>${RCM_PED.selo(p)}</td>
       <td data-label="Data">${formatarData(p.data)}</td>
       <td data-label="Cliente">
         <div class="cliente-cell" onclick="verDetalhes('${p.id}')" style="cursor:pointer" title="Ver detalhes do pedido">
-          <span class="cliente-nome">${p.cliente?.nome || '—'}</span>
-          ${p.cliente?.codigo ? `<span class="cliente-cod">Cód: ${p.cliente.codigo}</span>` : ''}
+          <span class="cliente-nome">${RCM.esc(p.cliente?.nome || '—')}</span>
+          ${p.cliente?.codigo ? `<span class="cliente-cod">Cód: ${RCM.esc(p.cliente.codigo)}</span>` : ''}
         </div>
       </td>
-      <td data-label="Cidade">${p.cidade || '—'}</td>
+      <td data-label="Cidade">${RCM.esc(p.cidade || '—')}</td>
       <td data-label="Valor Total"><strong>${formatarMoeda(p.valorTotal)}</strong></td>
       <td data-label="Status">${badgeStatus(status)}</td>
       <td data-label="NF">${nfEmitida
@@ -551,6 +552,7 @@ function renderizarPedidosFinalizados() {
   pedidos = filtrarEntradaFinanceiro(pedidos);
   if (buscaS)   pedidos = pedidos.filter(p =>
     (p.numeroPedido || '').toLowerCase().includes(buscaS) ||
+    (p.numeroSistema || '').toLowerCase().includes(buscaS) ||
     (p.cliente?.nome || '').toLowerCase().includes(buscaS) ||
     (p.cliente?.codigo || '').toLowerCase().includes(buscaS)
   );
@@ -588,15 +590,15 @@ function renderizarPedidosFinalizados() {
     const nfEmitida = calcularNFPedido(p);
     return `
     <tr class="${p.pastaFinanceira ? '' : 'row-sem-fin'}${temEntrada(p) ? '' : ' row-sem-entrada'}">
-      <td data-label="Nº Pedido"><strong>#${p.numeroPedido || '—'}</strong></td>
+      <td data-label="Nº Pedido"><strong style="white-space:nowrap">#${RCM.esc(p.numeroPedido || '—')}</strong>${RCM_PED.selo(p)}</td>
       <td data-label="Data">${formatarData(p.data)}</td>
       <td data-label="Cliente">
         <div class="cliente-cell" onclick="verDetalhes('${p.id}')" style="cursor:pointer" title="Ver detalhes do pedido">
-          <span class="cliente-nome">${p.cliente?.nome || '—'}</span>
-          ${p.cliente?.codigo ? `<span class="cliente-cod">Cód: ${p.cliente.codigo}</span>` : ''}
+          <span class="cliente-nome">${RCM.esc(p.cliente?.nome || '—')}</span>
+          ${p.cliente?.codigo ? `<span class="cliente-cod">Cód: ${RCM.esc(p.cliente.codigo)}</span>` : ''}
         </div>
       </td>
-      <td data-label="Cidade">${p.cidade || '—'}</td>
+      <td data-label="Cidade">${RCM.esc(p.cidade || '—')}</td>
       <td data-label="Valor Total"><strong>${formatarMoeda(p.valorTotal)}</strong></td>
       <td data-label="Status">${badgeStatus('entregue')}</td>
       <td data-label="NF">${nfEmitida
@@ -722,7 +724,7 @@ async function marcarEntregue(id) {
   if (!p) return;
   (p.itens || []).forEach(it => { it.entregue = true; });
   p.status = 'entregue';
-  p.dataEntrega = new Date().toISOString().split('T')[0];
+  p.dataEntrega = RCM.hoje();
   try {
     await Storage.savePedido(p);
     mostrarToast('Pedido marcado como Entregue!', 'success');
@@ -756,7 +758,7 @@ async function marcarNF(id) {
   if (!p) return;
   (p.itens || []).forEach(it => { it.nfEmitida = true; });
   p.nfEmitida = true;
-  p.dataNF = new Date().toISOString().split('T')[0];
+  p.dataNF = RCM.hoje();
   try {
     await Storage.savePedido(p);
     mostrarToast('NF marcada como Emitida!', 'success');
@@ -785,11 +787,12 @@ async function desfazerNF(id) {
 async function deletarPedido(id) {
   const p = Storage.getPedido(id);
   if (!p) return;
-  if (!confirmar(`Excluir permanentemente o pedido #${p.numeroPedido || id}?\nEsta ação não pode ser desfeita.`)) return;
+  if (!confirmar(`Excluir permanentemente o pedido #${p.numeroPedido || id}?\n${RCM_PED.avisoExcluir(p)}Esta ação não pode ser desfeita.`)) return;
   try {
+    // Primeiro o pedido: se o banco recusar (robô levando ao Syndata), a comissão dele continua.
+    await Storage.deletePedido(id);
     const vendaVinculada = Storage.getVendas().find(v => v.pedidoId === id);
     if (vendaVinculada) await Storage.deleteVenda(vendaVinculada.id);
-    await Storage.deletePedido(id);
     mostrarToast('Pedido excluído.', 'warning');
     fecharModal();
     renderizarPedidos();
@@ -811,7 +814,7 @@ async function marcarItemEntregue(pedidoId, itemIdx, valor) {
   const novoStatus = calcularStatusPedido(p);
   p.status = novoStatus;
   if (novoStatus === 'entregue' && !p.dataEntrega) {
-    p.dataEntrega = new Date().toISOString().split('T')[0];
+    p.dataEntrega = RCM.hoje();
   } else if (novoStatus !== 'entregue') {
     p.dataEntrega = null;
   }
@@ -827,7 +830,7 @@ async function marcarItemEntregue(pedidoId, itemIdx, valor) {
         const novaQtd = prodEstoque.quantidade - qtd;
         prodEstoque.quantidade = novaQtd;
         prodEstoque.movimentacoes = [...(prodEstoque.movimentacoes || []), {
-          data: new Date().toISOString().split('T')[0],
+          data: RCM.hoje(),
           quantidade: -qtd,
           motivo: `Saída automática — Entrega pedido #${p.numeroPedido || p.id}`
         }];
@@ -859,7 +862,7 @@ async function marcarItemNF(pedidoId, itemIdx, valor) {
   p.itens[itemIdx].nfEmitida = valor;
   p.nfEmitida = calcularNFPedido(p);
   if (p.nfEmitida && !p.dataNF) {
-    p.dataNF = new Date().toISOString().split('T')[0];
+    p.dataNF = RCM.hoje();
   } else if (!p.nfEmitida) {
     p.dataNF = null;
   }
@@ -1020,12 +1023,12 @@ function renderizarProdutos() {
     ).join('');
     return `
     <tr${faltaPedir ? ' class="row-falta-pedir"' : ''}>
-      <td data-label="Nº Pedido"><strong>#${p.numeroPedido || '—'}</strong></td>
+      <td data-label="Nº Pedido"><strong>#${RCM.esc(p.numeroPedido || '—')}</strong></td>
       <td data-label="Data">${formatarData(p.data)}</td>
-      <td data-label="Cliente">${p.cliente?.nome || '—'}</td>
-      <td data-label="Cidade">${p.cidade || '—'}</td>
-      <td data-label="Código">${it.codigo || '—'}</td>
-      <td data-label="Descrição">${it.descricao || '—'}</td>
+      <td data-label="Cliente">${RCM.esc(p.cliente?.nome || '—')}</td>
+      <td data-label="Cidade">${RCM.esc(p.cidade || '—')}</td>
+      <td data-label="Código">${RCM.esc(it.codigo || '—')}</td>
+      <td data-label="Descrição">${RCM.esc(it.descricao || '—')}</td>
       <td data-label="Qtde" class="td-num">${it.quantidade} ${it.unidade || 'UN'}</td>
       <td data-label="Pendente" class="td-num td-pendente">${!it.entregue ? it.quantidade : 0} ${it.unidade || 'UN'}</td>
       <td data-label="Status Compra">
@@ -1172,11 +1175,11 @@ function verDetalhes(id) {
         <tbody>
           ${p.itens.map(it => `
             <tr>
-              <td>${it.codigo || '—'}</td>
-              <td>${it.descricao || '—'}</td>
-              <td>${it.marca || '—'}</td>
-              <td>${it.quantidade}</td>
-              <td>${it.unidade || 'UN'}</td>
+              <td>${RCM.esc(it.codigo || '—')}</td>
+              <td>${RCM.esc(it.descricao || '—')}</td>
+              <td>${RCM.esc(it.marca || '—')}</td>
+              <td>${(Number(it.quantidade) || 0).toLocaleString('pt-BR')}</td>
+              <td>${RCM.esc(it.unidade || 'UN')}</td>
               <td>${formatarMoeda(it.valorUnitario)}</td>
               <td><strong>${formatarMoeda(it.valorTotal)}</strong></td>
               <td>${it.entregue ? '<span class="badge badge-entregue">Sim</span>' : '<span class="badge badge-pendente">Não</span>'}</td>
@@ -1188,11 +1191,11 @@ function verDetalhes(id) {
 
   const corpo = `
     <div class="modal-info-grid">
-      <div class="info-item"><span class="info-label">Nº Pedido</span><span class="info-value">#${p.numeroPedido || '—'}</span></div>
+      <div class="info-item"><span class="info-label">Nº Pedido</span><span class="info-value">#${RCM.esc(p.numeroPedido || '—')}</span></div>
       <div class="info-item"><span class="info-label">Data</span><span class="info-value">${formatarData(p.data)}</span></div>
-      <div class="info-item"><span class="info-label">Cliente</span><span class="info-value">${p.cliente?.nome || '—'}</span></div>
-      <div class="info-item"><span class="info-label">Cód. Cliente</span><span class="info-value">${p.cliente?.codigo || '—'}</span></div>
-      ${p.cliente?.cnpj ? `<div class="info-item"><span class="info-label">CNPJ</span><span class="info-value">${p.cliente.cnpj}</span></div>` : ''}
+      <div class="info-item"><span class="info-label">Cliente</span><span class="info-value">${RCM.esc(p.cliente?.nome || '—')}</span></div>
+      <div class="info-item"><span class="info-label">Cód. Cliente</span><span class="info-value">${RCM.esc(p.cliente?.codigo || '—')}</span></div>
+      ${p.cliente?.cnpj ? `<div class="info-item"><span class="info-label">CNPJ</span><span class="info-value">${RCM.esc(p.cliente.cnpj)}</span></div>` : ''}
       <div class="info-item"><span class="info-label">Recebimento na Entrega</span><span class="info-value">${formatarRecebimento(p.recebimentoEntrega)}</span></div>
       <div class="info-item"><span class="info-label">Valor Total</span><span class="info-value valor-destaque">${formatarMoeda(p.valorTotal)}</span></div>
       <div class="info-item"><span class="info-label">Entrada</span><span class="info-value">${celulaEntrada(p)}</span></div>
@@ -1200,11 +1203,13 @@ function verDetalhes(id) {
       <div class="info-item"><span class="info-label">Status</span><span class="info-value">${badgeStatus(status)}${p.dataEntrega ? ` <small>(${formatarData(p.dataEntrega)})</small>` : ''}</span></div>
       <div class="info-item"><span class="info-label">Nota Fiscal</span><span class="info-value">${nfEmitida ? `<span class="badge badge-nf">Emitida em ${formatarData(p.dataNF)}</span>` : '<span class="badge badge-pendente">Pendente</span>'}</span></div>
     </div>
+    ${RCM_PED.info(p)}
     <h3 style="margin:20px 0 10px">Itens do Pedido (${(p.itens||[]).length})</h3>
     ${itensHTML}`;
 
   const rodape = `
     <button class="btn-secondary" onclick="fecharModal()">Fechar</button>
+    ${RCM_PED.botoes(p)}
     <button class="btn-edit" onclick="habilitarEdicaoPedido('${p.id}')">Editar Pedido</button>
     ${status !== 'entregue'
       ? `<button class="btn-success" onclick="fecharModal();marcarEntregue('${p.id}')">&#10003; Marcar Entregue</button>`
@@ -1215,6 +1220,7 @@ function verDetalhes(id) {
     <button class="btn-danger" onclick="deletarPedido('${p.id}')">Excluir</button>`;
 
   abrirModal(`Pedido #${p.numeroPedido || id}`, corpo, rodape);
+  RCM_PED.aoAbrir(p);
 }
 
 function abrirModal(titulo, corpo, rodape) {
@@ -1244,6 +1250,14 @@ function habilitarEdicaoPedido(id) {
   if (!p) return;
   editandoPedidoId = id;
   itensEdicaoTemp = (p.itens || []).map(it => ({ ...it }));
+  // Desconto, frete ou acréscimo: a diferença entre o total do pedido e a soma dos itens. Vale para o total continuar certo.
+  ajusteEdicaoPedido = itensEdicaoTemp.length && Number(p.valorTotal) > 0
+    ? Math.round((Number(p.valorTotal) - somaItensEdicao()) * 100) / 100 : 0;
+  // Pedido antigo com total maior que os itens: pode ser frete ou item que não foi lido do PDF. Não soma sozinho.
+  const sobraAntiga = p.origem !== 'sistema' && ajusteEdicaoPedido > 0 ? ajusteEdicaoPedido : 0;
+  if (sobraAntiga) ajusteEdicaoPedido = 0;
+  // Pedido do sistema com cliente do cadastro: o cliente muda no orçamento (o robô leva pelo código, não pelo nome).
+  const clienteFixo = p.origem === 'sistema' && p.cliente?.codigo ? 'readonly style="background:var(--bg)"' : '';
 
   const recVal = typeof p.recebimentoEntrega === 'number'
     ? (p.recebimentoEntrega > 0 ? formatarMoedaInput(p.recebimentoEntrega) : '')
@@ -1251,15 +1265,16 @@ function habilitarEdicaoPedido(id) {
 
   const corpo = `
     <div class="modal-info-grid" style="margin-bottom:16px">
-      <div class="info-item"><span class="info-label">Nº Pedido</span><span class="info-value">#${p.numeroPedido || '—'}</span></div>
+      <div class="info-item"><span class="info-label">Nº Pedido</span><span class="info-value">#${esc(p.numeroPedido || '—')}</span></div>
       <div class="info-item"><span class="info-label">Data</span><span class="info-value">${formatarData(p.data)}</span></div>
       <div class="info-item" style="grid-column:1/-1">
         <label class="edit-label" style="margin-bottom:4px;display:block">Nome do Cliente</label>
-        <input type="text" id="edit-cliente-nome" class="edit-input" value="${esc(p.cliente?.nome || '')}" placeholder="Nome do cliente">
+        <input type="text" id="edit-cliente-nome" class="edit-input" value="${esc(p.cliente?.nome || '')}" placeholder="Nome do cliente" ${clienteFixo}>
+        ${clienteFixo ? '<small style="color:var(--text-light)">Para trocar o cliente: exclua o pedido, mude no orçamento e gere de novo.</small>' : ''}
       </div>
       <div class="info-item">
         <label class="edit-label" style="margin-bottom:4px;display:block">CNPJ do Cliente</label>
-        <input type="text" id="edit-cliente-cnpj" class="edit-input" value="${esc(p.cliente?.cnpj || '')}" placeholder="Ex: 51.935.398/0001-99">
+        <input type="text" id="edit-cliente-cnpj" class="edit-input" value="${esc(p.cliente?.cnpj || '')}" placeholder="Ex: 51.935.398/0001-99" ${clienteFixo}>
       </div>
       <div class="info-item">
         <label class="edit-label" style="margin-bottom:4px;display:block">Cidade</label>
@@ -1275,7 +1290,10 @@ function habilitarEdicaoPedido(id) {
       </div>
       <div class="form-group">
         <label class="edit-label">Valor Total Líquido (R$)
-          <small style="font-weight:400;color:var(--text-light)">(recalculado dos itens ao salvar)</small>
+          <small style="font-weight:400;color:var(--text-light)">${ajusteEdicaoPedido
+            ? `(itens ${ajusteEdicaoPedido < 0 ? 'menos' : 'mais'} ${formatarMoeda(Math.abs(ajusteEdicaoPedido))} de ${ajusteEdicaoPedido < 0 ? 'desconto' : 'frete ou acréscimo'})`
+            : sobraAntiga ? `(os itens somam ${formatarMoeda(somaItensEdicao())}: a diferença é frete ou item que faltou? Confira o total)`
+            : '(acompanha os itens; dá para digitar outro valor)'}</small>
         </label>
         <input type="text" id="edit-valor-total" class="edit-input"
           value="${formatarMoedaInput(Number(p.valorTotal) || 0)}" placeholder="Ex: 12.500,00">
@@ -1333,10 +1351,10 @@ function renderizarItensEdicao() {
       <td><input class="input-sm" value="${esc(it.codigo||'')}" onchange="atualizarItemEdicao(${idx},'codigo',this.value)" placeholder="Código"></td>
       <td><input class="input-sm input-desc" value="${esc(it.descricao||'')}" onchange="atualizarItemEdicao(${idx},'descricao',this.value)" placeholder="Descrição"></td>
       <td><input class="input-sm" value="${esc(it.marca||'')}" onchange="atualizarItemEdicao(${idx},'marca',this.value)" placeholder="Marca"></td>
-      <td><input class="input-sm input-num" type="number" step="0.01" value="${it.quantidade||0}" onchange="atualizarItemEdicao(${idx},'quantidade',parseFloat(this.value)||0)"></td>
+      <td><input class="input-sm input-num" type="number" step="0.01" value="${it.quantidade||0}" onchange="atualizarItemEdicao(${idx},'quantidade',parseFloat(this.value)||0);recalcularItemEdicao(${idx})"></td>
       <td><input class="input-sm input-un" value="${esc(it.unidade||'UN')}" onchange="atualizarItemEdicao(${idx},'unidade',this.value)"></td>
       <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorUnitario) || 0)}" onchange="atualizarItemEdicao(${idx},'valorUnitario',parseBR(this.value));recalcularItemEdicao(${idx})"></td>
-      <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorTotal) || 0)}" onchange="atualizarItemEdicao(${idx},'valorTotal',parseBR(this.value));atualizarTotalEdicao()"></td>
+      <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorTotal) || 0)}" onchange="mudarTotalItemEdicao(${idx},parseBR(this.value))"></td>
       <td><button class="btn-icon btn-danger-sm" onclick="removerItemEdicao(${idx})" title="Remover">✕</button></td>
     </tr>`).join('');
 }
@@ -1348,14 +1366,32 @@ function atualizarItemEdicao(idx, campo, valor) {
 function recalcularItemEdicao(idx) {
   const it = itensEdicaoTemp[idx];
   if (it && it.quantidade && it.valorUnitario) {
-    it.valorTotal = it.quantidade * it.valorUnitario;
+    it.valorTotal = Math.round(it.quantidade * it.valorUnitario * 100 + 1e-6) / 100;
     renderizarItensEdicao();
     atualizarTotalEdicao();
   }
 }
 
+// Pedido do sistema: quantidade x unitário tem de dar o total do item (é o que o PDF mostra e o robô confere).
+function mudarTotalItemEdicao(idx, valor) {
+  atualizarItemEdicao(idx, 'valorTotal', valor);
+  const it = itensEdicaoTemp[idx], qtd = Number(it?.quantidade) || 0;
+  if (it && qtd && valor > 0 && Storage.getPedido(editandoPedidoId)?.origem === 'sistema') {
+    const unit = Math.round(valor / qtd * 100) / 100;
+    if (Math.round(unit * qtd * 100 + 1e-6) === Math.round(valor * 100)) { it.valorUnitario = unit; renderizarItensEdicao(); }
+    else mostrarToast('Esse total não dá um preço por unidade em centavos certos. Mude o Vr Unit, ou o Valor Total do pedido.', 'warning');
+  }
+  atualizarTotalEdicao();
+}
+
+let ajusteEdicaoPedido = 0;
+
+function somaItensEdicao() {
+  return itensEdicaoTemp.reduce((s, it) => s + (Number(it.valorTotal) || 0), 0);
+}
+
 function atualizarTotalEdicao() {
-  const total = itensEdicaoTemp.reduce((s, it) => s + (Number(it.valorTotal) || 0), 0);
+  const total = Math.round((somaItensEdicao() + ajusteEdicaoPedido) * 100) / 100;
   const el = document.getElementById('edit-valor-total');
   if (el && total > 0) el.value = formatarMoedaInput(total);
 }
@@ -1376,10 +1412,12 @@ function removerItemEdicao(idx) {
 }
 
 async function salvarEdicaoPedido(id) {
-  const p = Storage.getPedido(id);
-  if (!p) return;
+  const atual = Storage.getPedido(id);
+  if (!atual) return;
+  const p = JSON.parse(JSON.stringify(atual));  // cópia: se o banco recusar, a tela continua com o pedido certo
 
-  const totalItens  = itensEdicaoTemp.reduce((s, it) => s + (Number(it.valorTotal) || 0), 0);
+  // Vale o total que está no campo: ele acompanha os itens e guarda o desconto/frete (antes a soma dos itens apagava).
+  const totalItens  = Math.round((somaItensEdicao() + ajusteEdicaoPedido) * 100) / 100;
   const valorManual = parseBR(document.getElementById('edit-valor-total')?.value || '');
 
   p.itens = expandirItens(itensEdicaoTemp.map(it => ({
@@ -1387,11 +1425,12 @@ async function salvarEdicaoPedido(id) {
     entregue:  it.entregue  !== undefined ? it.entregue  : false,
     nfEmitida: it.nfEmitida !== undefined ? it.nfEmitida : false,
   })));
-  p.valorTotal = totalItens > 0 ? totalItens : (valorManual || p.valorTotal);
+  p.valorTotal = valorManual > 0 ? valorManual : (totalItens > 0 ? totalItens : p.valorTotal);
+  if (p.origem === 'sistema') RCM_PED.acertarConta(p);
   p.recebimentoEntrega = parseBR(document.getElementById('edit-recebimento')?.value || '');
   const nomeClienteEditado = document.getElementById('edit-cliente-nome')?.value?.trim();
   const cnpjClienteEditado = document.getElementById('edit-cliente-cnpj')?.value?.trim();
-  if (nomeClienteEditado || cnpjClienteEditado !== undefined) {
+  if (!(p.origem === 'sistema' && p.cliente?.codigo) && (nomeClienteEditado || cnpjClienteEditado !== undefined)) {
     p.cliente = { ...(p.cliente || {}), nome: nomeClienteEditado || p.cliente?.nome, cnpj: cnpjClienteEditado };
   }
   const cidadeEditada = document.getElementById('edit-cidade')?.value?.trim();
@@ -1494,7 +1533,7 @@ function renderizarResumo() {
   document.getElementById('top-clientes').innerHTML = topClientes.length
     ? topClientes.map(([nome, d]) => `
         <div class="top-cliente-row">
-          <span class="top-nome" title="${nome}">${nome}</span>
+          <span class="top-nome" title="${esc(nome)}">${esc(nome)}</span>
           <div class="stat-bar-track"><div class="stat-bar-fill bar-blue" style="width:${(d.total/maxVal*100).toFixed(1)}%"></div></div>
           <span class="top-valor">${formatarMoeda(d.total)} <small>(${d.qtd} ped.)</small></span>
         </div>`).join('')
@@ -1623,9 +1662,9 @@ function removerItem(idx) {
 function expandirItens(itens) {
   const resultado = [];
   for (const it of itens) {
-    const qtd = Math.max(1, parseInt(it.quantidade) || 1);
-    if (qtd <= 1) {
-      resultado.push({ ...it, quantidade: 1 });
+    const qtd = Number(it.quantidade) || 1;
+    if (!separaPorUnidade(qtd)) {  // 1 unidade, quantidade quebrada (2,5 m) ou muito grande: uma linha só
+      resultado.push({ ...it, quantidade: qtd });
     } else {
       const valorUnit = it.valorUnitario || (it.valorTotal ? it.valorTotal / qtd : 0);
       for (let i = 0; i < qtd; i++) {
@@ -1647,6 +1686,10 @@ async function salvarPedido() {
   if (!cliNome) { mostrarToast('Informe o nome do cliente.', 'error'); return; }
 
   const existente = Storage.getPedidos().find(p => p.numeroPedido === numero);
+  if (existente && existente.origem === 'sistema') {
+    mostrarToast(`O pedido ${numero} já está no sistema: nasceu do orçamento ORC-${String(existente.orcamento).padStart(4, '0')}. Não precisa importar.`, 'warning');
+    return;
+  }
   if (existente) {
     if (!confirmar(`Já existe um pedido com número ${numero}. Deseja substituí-lo?`)) return;
     try {
@@ -1866,11 +1909,11 @@ function renderizarAssistenciaTecnica() {
           <td data-label="Data">${formatarData(o.dataAbertura)}</td>
           <td data-label="Cliente">
             <div class="cliente-cell" onclick="verDetalhesOS('${o.id}')" style="cursor:pointer" title="Ver detalhes da OS">
-              <span class="cliente-nome">${o.cliente?.nome || '—'}</span>
+              <span class="cliente-nome">${RCM.esc(o.cliente?.nome || '—')}</span>
               ${o.cliente?.codigo ? `<span class="cliente-cod">Cód: ${o.cliente.codigo}</span>` : ''}
             </div>
           </td>
-          <td data-label="Cidade">${o.cidade || '—'}</td>
+          <td data-label="Cidade">${RCM.esc(o.cidade || '—')}</td>
           <td data-label="Valor Total"><strong>${formatarMoeda(o.valorTotal)}</strong></td>
           <td data-label="Receb. Entrega">${formatarRecebimento(o.recebimentoEntrega)}</td>
           <td data-label="Status">${badgeStatusOS(o.status)}</td>
@@ -1933,11 +1976,11 @@ function renderizarOSFinalizadas() {
       <td data-label="Data">${formatarData(o.dataAbertura)}</td>
       <td data-label="Cliente">
         <div class="cliente-cell" onclick="verDetalhesOS('${o.id}')" style="cursor:pointer" title="Ver detalhes da OS">
-          <span class="cliente-nome">${o.cliente?.nome || '—'}</span>
+          <span class="cliente-nome">${RCM.esc(o.cliente?.nome || '—')}</span>
           ${o.cliente?.codigo ? `<span class="cliente-cod">Cód: ${o.cliente.codigo}</span>` : ''}
         </div>
       </td>
-      <td data-label="Cidade">${o.cidade || '—'}</td>
+      <td data-label="Cidade">${RCM.esc(o.cidade || '—')}</td>
       <td data-label="Valor Total"><strong>${formatarMoeda(o.valorTotal)}</strong></td>
       <td data-label="Status">${badgeStatusOS(o.status)}</td>
       <td data-label="Recebimento">${badgeRecebimentoOS(o.recebimento)}</td>
@@ -1978,9 +2021,9 @@ function verDetalhesOS(id) {
         <tbody>
           ${o.itens.map(it => `
             <tr>
-              <td>${it.codigo || '—'}</td>
-              <td>${it.descricao || '—'}</td>
-              <td>${it.unidade || 'UN'}</td>
+              <td>${RCM.esc(it.codigo || '—')}</td>
+              <td>${RCM.esc(it.descricao || '—')}</td>
+              <td>${RCM.esc(it.unidade || 'UN')}</td>
               <td>${it.quantidade}</td>
               <td>${formatarMoeda(it.valorUnitario)}</td>
               <td><strong>${formatarMoeda(it.valorTotal)}</strong></td>
@@ -1993,15 +2036,17 @@ function verDetalhesOS(id) {
     <div class="modal-info-grid">
       <div class="info-item"><span class="info-label">Nº OS</span><span class="info-value">#${o.numeroOS || '—'}</span></div>
       <div class="info-item"><span class="info-label">Data de Abertura</span><span class="info-value">${formatarData(o.dataAbertura)}</span></div>
-      <div class="info-item"><span class="info-label">Cliente</span><span class="info-value">${o.cliente?.nome || '—'}</span></div>
+      <div class="info-item"><span class="info-label">Cliente</span><span class="info-value">${RCM.esc(o.cliente?.nome || '—')}</span></div>
       <div class="info-item"><span class="info-label">Cód. Cliente</span><span class="info-value">${o.cliente?.codigo || '—'}</span></div>
       ${o.cliente?.cnpj ? `<div class="info-item"><span class="info-label">CNPJ</span><span class="info-value">${o.cliente.cnpj}</span></div>` : ''}
-      <div class="info-item"><span class="info-label">Cidade</span><span class="info-value">${o.cidade || '—'}</span></div>
-      <div class="info-item"><span class="info-label">Técnicos</span><span class="info-value">${(o.tecnicos || []).join(', ') || '—'}</span></div>
+      <div class="info-item"><span class="info-label">Cidade</span><span class="info-value">${RCM.esc(o.cidade || '—')}</span></div>
+      <div class="info-item"><span class="info-label">Técnicos</span><span class="info-value">${RCM.esc((o.tecnicos || []).join(', ') || '—')}</span></div>
       <div class="info-item"><span class="info-label">Recebimento na Entrega</span><span class="info-value">${formatarRecebimento(o.recebimentoEntrega)}</span></div>
       <div class="info-item"><span class="info-label">Valor Total</span><span class="info-value valor-destaque">${formatarMoeda(o.valorTotal)}</span></div>
       <div class="info-item"><span class="info-label">Status</span><span class="info-value">${badgeStatusOS(o.status)}</span></div>
       <div class="info-item"><span class="info-label">Recebimento</span><span class="info-value">${badgeRecebimentoOS(o.recebimento)}</span></div>
+      ${[['Pagamento', o.pagamento], ['Garantia', o.garantia]].filter(([, v]) => v).map(([k, v]) => `<div class="info-item"><span class="info-label">${k}</span><span class="info-value">${RCM.esc(v)}</span></div>`).join('')}
+      ${window.RCM_OS ? RCM_OS.seloNota(o) : ''}
     </div>
     <h3 style="margin:20px 0 10px">Serviço(s) Solicitado(s) / Descrição</h3>
     <p>${esc(o.descricaoServico || '') || '—'}</p>
@@ -2010,7 +2055,9 @@ function verDetalhesOS(id) {
 
   const rodape = `
     <button class="btn-secondary" onclick="fecharModal()">Fechar</button>
-    <button class="btn-edit" onclick="habilitarEdicaoOS('${o.id}')">Editar OS</button>
+    <button class="btn-secondary" onclick="RCM_OS.pdf('${o.id}')">PDF / imprimir</button>
+    <button class="btn-edit" onclick="${o.origem === 'sistema' ? 'RCM_OS.abrir' : 'habilitarEdicaoOS'}('${o.id}')">Editar OS</button>
+    ${o.nfse && o.nfse.numero ? '' : `<button class="btn-secondary" onclick="RCM_OS.nota('${o.id}')">Emitir NFS-e</button>`}
     ${o.status !== 'concluido'
       ? `<button class="btn-success" onclick="fecharModal();marcarConcluidoOS('${o.id}')">&#10003; Concluído</button>`
       : `<button class="btn-warning" onclick="fecharModal();desfazerConcluidoOS('${o.id}')">&#8635; Desfazer Concluído</button>`}
@@ -2029,7 +2076,7 @@ async function marcarConcluidoOS(id) {
   const o = Storage.getOrdemServico(id);
   if (!o) return;
   o.status = 'concluido';
-  o.dataConclusao = new Date().toISOString().split('T')[0];
+  o.dataConclusao = RCM.hoje();
   try {
     await Storage.saveOrdemServico(o);
     mostrarToast('OS marcada como Concluída!', 'success');
@@ -2055,7 +2102,7 @@ async function marcarRecebidoOS(id) {
   const o = Storage.getOrdemServico(id);
   if (!o) return;
   o.recebimento = 'recebido';
-  o.dataRecebimento = new Date().toISOString().split('T')[0];
+  o.dataRecebimento = RCM.hoje();
   try {
     await Storage.saveOrdemServico(o);
     mostrarToast('Recebimento marcado como Recebido!', 'success');
@@ -2092,6 +2139,7 @@ async function reabrirOS(id) {
 async function deletarOS(id) {
   const o = Storage.getOrdemServico(id);
   if (!o) return;
+  if (o.nfse && o.nfse.numero) { mostrarToast(`Esta OS tem a NFS-e nº ${o.nfse.numero} e não pode ser excluída.`, 'error'); return; }
   if (!confirmar(`Excluir permanentemente a OS #${o.numeroOS || id}?\nEsta ação não pode ser desfeita.`)) return;
   try {
     const assistVinculada = Storage.getAssistencias().find(a => a.osId === id);
@@ -2727,7 +2775,7 @@ async function salvarCatalogoProduto(id) {
       mostrarToast(`Já existe um produto com o código "${codigo}".`, 'error');
       return;
     }
-    const hoje = new Date().toISOString().split('T')[0];
+    const hoje = RCM.hoje();
     const novo = {
       id: Storage.generateId(),
       codigo,
@@ -2760,7 +2808,7 @@ async function salvarCatalogoProduto(id) {
 }
 
 function abrirModalEntradaEstoque(prodId) {
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = RCM.hoje();
   const corpo = `
     <div class="form-grid">
       <div class="form-group">
@@ -2879,7 +2927,7 @@ async function importarDados(event) {
 const _tarefasSort = { col: null, asc: true };
 
 function _classeLinhaTarefa(t) {
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = RCM.hoje();
   if (t.status === 'finalizado') return 'row-tarefa-finalizada';
   if (t.dataLimite && t.dataLimite < hoje) return 'row-tarefa-vencida';
   if (!t.dataLimite) return 'row-tarefa-sem-limite';
@@ -3523,6 +3571,7 @@ function parseBR(str) {
   str = str.toString().trim().replace(/\s/g, '');
   if (str.includes(',') && str.includes('.')) str = str.replace(/\./g, '').replace(',', '.');
   else if (str.includes(',')) str = str.replace(',', '.');
+  else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(str)) str = str.replace(/\./g, '');  // "9.000" é nove mil
   return parseFloat(str) || 0;
 }
 
@@ -4341,7 +4390,7 @@ async function salvarInlineTelefoneCRM(input, id) {
 
 function ativarEdicaoProximaTarefaCRM(cell, id) {
   if (cell.querySelector('.crm-inline-tarefa-form')) return;
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = RCM.hoje();
   cell.innerHTML = `
     <div class="crm-inline-tarefa-form" onclick="event.stopPropagation()">
       <input type="text" id="crm-it-texto-${id}" class="crm-inline-input"
@@ -4512,7 +4561,7 @@ function verEditarClienteCRM(id, semFoco = false) {
   const c = Storage.getCliente(id);
   if (!c) return;
 
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = RCM.hoje();
   const opt = (val, label, sel) =>
     `<option value="${val}" ${sel===val?'selected':''}>${label}</option>`;
 
@@ -7187,7 +7236,7 @@ function abrirModalFornPagamento(fornecedor, id) {
     document.getElementById('modal-forn-pag-title').textContent = '+ Novo Pagamento — ' + fornecedor;
     ['forn-pag-data','forn-pag-cliente','forn-pag-forma','forn-pag-valor-pago','forn-pag-valor-considerado','forn-pag-obs']
       .forEach(id => setVal(id, ''));
-    setVal('forn-pag-data', new Date().toISOString().split('T')[0]);
+    setVal('forn-pag-data', RCM.hoje());
   }
   document.getElementById('modal-forn-pagamento').style.display = 'flex';
 }
@@ -7250,7 +7299,7 @@ function abrirModalFornAbatimento(fornecedor, id) {
     document.getElementById('forn-abt-id').value = '';
     document.getElementById('modal-forn-abt-title').textContent = '+ Novo Abatimento — ' + fornecedor;
     ['forn-abt-data','forn-abt-valor','forn-abt-obs'].forEach(id => setVal(id, ''));
-    setVal('forn-abt-data', new Date().toISOString().split('T')[0]);
+    setVal('forn-abt-data', RCM.hoje());
   }
   document.getElementById('modal-forn-abatimento').style.display = 'flex';
 }
@@ -7742,7 +7791,7 @@ function editarMaquina(id) {
 
 function abrirModalConcluirMaquina(id) {
   setVal('maq-concluir-id', id);
-  setVal('maq-data-retorno', new Date().toISOString().split('T')[0]);
+  setVal('maq-data-retorno', RCM.hoje());
   document.getElementById('modal-concluir-maquina').style.display = 'flex';
 }
 
@@ -7831,7 +7880,7 @@ let _locacaoPdfNome = '';
 // ── Status e mensalidades (cálculo automático) ────────────
 
 function calcularStatusLocacao(loc) {
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = RCM.hoje();
   if (loc.dataTermino && loc.dataTermino < hoje) return 'Encerrado';
   const mensalidades = gerarMensalidadesLocacao(loc);
   if (mensalidades.some(m => m.status === 'Em Atraso')) return 'Em Atraso';
@@ -7840,7 +7889,7 @@ function calcularStatusLocacao(loc) {
 
 function gerarMensalidadesLocacao(loc) {
   if (!loc.dataInicio) return [];
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = RCM.hoje();
   const dia  = Math.min(Math.max(parseInt(loc.diaVencimento) || 1, 1), 31);
   const fim  = (loc.dataTermino && loc.dataTermino < hoje) ? loc.dataTermino : hoje;
 
@@ -8010,7 +8059,7 @@ function abrirFormLocacao() {
   itensLocacaoTemp   = [];
   _locacaoPdfBase64  = null;
   _locacaoPdfNome    = '';
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = RCM.hoje();
 
   const corpo = `
     <div class="form-grid" style="background:transparent;box-shadow:none;padding:0;margin:0">
@@ -8361,7 +8410,7 @@ function marcarPagoMensalidade(id, mesAno) {
   if (!loc) return;
   const row = document.getElementById(`loc-mens-row-${id}-${mesAno.replace('/', '-')}`);
   if (!row) return;
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = RCM.hoje();
 
   row.innerHTML = `
     <td colspan="5">
@@ -8427,7 +8476,7 @@ function _renderVisitasLocacao(loc) {
           </div>`).join('')
       }</div>`;
 
-  const hoje = new Date().toISOString().split('T')[0];
+  const hoje = RCM.hoje();
   return `
     <div class="subtarefas-secao">
       <div class="subtarefas-header">
@@ -9188,7 +9237,7 @@ function abrirFormFinTransacao(id) {
       </div>
       <div class="form-group">
         <label>Data *</label>
-        <input type="date" id="ft-data" value="${t?.data || new Date().toISOString().slice(0, 10)}">
+        <input type="date" id="ft-data" value="${t?.data || RCM.hoje()}">
       </div>
       <div class="form-group" style="grid-column:1/-1">
         <label>Descrição *</label>
@@ -9295,7 +9344,7 @@ function _finProximaData(dataISO, frequencia) {
 }
 
 function _finHojeISO() {
-  return new Date().toISOString().slice(0, 10);
+  return RCM.hoje();
 }
 
 function _finStatusPagarComputado(c) {

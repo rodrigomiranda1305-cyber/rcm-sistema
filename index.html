@@ -156,7 +156,10 @@
   <div id="page-pedidos" class="page">
     <div class="page-header">
       <h1>Pedidos de Venda</h1>
-      <button class="btn-primary mob-hide-fab" onclick="navegarPara('upload')">&#43; Novo Pedido</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-secondary" onclick="navegarPara('upload')">Importar PDF do Syndata</button>
+        <button class="btn-primary mob-hide-fab" onclick="RCM_PED.novo()">&#43; Novo pedido</button>
+      </div>
     </div>
 
     <button class="btn-filtrar" onclick="toggleFiltros('filtros-pedidos')">Filtros</button>
@@ -251,7 +254,7 @@
       </div>
     </div>
 
-    <button class="mob-fab" onclick="navegarPara('upload')">&#43; Novo Pedido</button>
+    <button class="mob-fab" onclick="RCM_PED.novo()">&#43; Novo pedido</button>
   </div>
 
   <!-- ════════════════════════════════════════════════════ -->
@@ -260,7 +263,10 @@
   <div id="page-assistencia-tecnica" class="page">
     <div class="page-header">
       <h1>Assistência Técnica</h1>
-      <button class="btn-primary mob-hide-fab" onclick="navegarPara('upload-os')">&#43; Nova OS</button>
+      <span class="mob-hide-fab" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-secondary" onclick="navegarPara('upload-os')" title="OS que nasceu no Syndata: importa o PDF dela">Importar PDF do Syndata</button>
+        <button class="btn-primary" onclick="RCM_OS.nova()">&#43; Nova OS</button>
+      </span>
     </div>
 
     <div class="cards-grid">
@@ -365,7 +371,7 @@
       </div>
     </div>
 
-    <button class="mob-fab" onclick="navegarPara('upload-os')">&#43; Nova OS</button>
+    <button class="mob-fab" onclick="RCM_OS.nova()">&#43; Nova OS</button>
   </div>
 
   <!-- ════════════════════════════════════════════════════ -->
@@ -1634,6 +1640,7 @@
   <div id="page-clientes" class="page"></div>
   <div id="page-catalogo" class="page"></div>
   <div id="page-orcamentos" class="page"></div>
+  <div id="page-os-editor" class="page"></div>
   <div id="page-funcionarios" class="page"></div>
   <div id="page-fila" class="page"></div>
 
@@ -2270,6 +2277,8 @@
 <script src="js/clientes.js"></script>
 <script src="js/catalogo.js"></script>
 <script src="js/orcamentos.js"></script>
+<script src="js/pedidos.js"></script>
+<script src="js/os.js"></script>
 <script src="js/funcionarios.js"></script>
 
 </body>

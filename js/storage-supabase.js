@@ -84,6 +84,10 @@ const _LISTAS = [
 const _LISTA_DA = Object.fromEntries(_LISTAS.map(l => [l[0], l]));
 const _COLECAO_DA_TABELA = Object.fromEntries(Object.entries(_TABELA).map(([c, t]) => [t, c]));
 
+// Entrega e NF são marcadas por unidade: 2 a 60 unidades viram uma linha para cada. Quantidade quebrada (2,5 m) ou
+// muito grande fica numa linha só. (A mesma regra está em orcamento_vira_pedido, no bloco5.sql.)
+function separaPorUnidade(q) { return Number.isInteger(q) && q >= 2 && q <= 60; }
+
 function _sb() {
   const c = window.RCM_ENTRAR && window.RCM_ENTRAR.cliente;
   if (!c) throw new Error('Sem login no banco. Aperte F5 e entre de novo.');
@@ -201,9 +205,9 @@ const Storage = {
   async _gravar(colecao, obj) {
     const id = obj.id;
     const dados = _limpo(obj);
-    const { error } = await _sb().from(_TABELA[colecao]).upsert({ id, dados });
+    const { data, error } = await _sb().from(_TABELA[colecao]).upsert({ id, dados }).select('dados').single();
     _erro(error, 'gravar ' + colecao);
-    this._aplicar(colecao, id, dados);
+    this._aplicar(colecao, id, data.dados);  // o que o banco gravou: as regras de lá podem ter acertado algo
   },
 
   async _mesclar(colecao, id, parcial) {
@@ -297,12 +301,12 @@ const Storage = {
 
   async migrarItensPorUnidade() {
     for (const p of [...this._pedidos]) {
-      if (!(p.itens || []).some(it => (parseInt(it.quantidade) || 1) > 1)) continue;
+      if (!(p.itens || []).some(it => separaPorUnidade(Number(it.quantidade)))) continue;
       const expandidos = [];
       for (const it of p.itens) {
-        const qtd = Math.max(1, parseInt(it.quantidade) || 1);
-        if (qtd <= 1) {
-          expandidos.push({ ...it, quantidade: 1 });
+        const qtd = Number(it.quantidade) || 1;
+        if (!separaPorUnidade(qtd)) {
+          expandidos.push({ ...it, quantidade: qtd });
         } else {
           const valorUnit = it.valorUnitario || (it.valorTotal ? it.valorTotal / qtd : 0);
           for (let i = 0; i < qtd; i++) expandidos.push({ ...it, quantidade: 1, valorUnitario: valorUnit, valorTotal: valorUnit });

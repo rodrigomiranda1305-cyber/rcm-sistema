@@ -38,6 +38,7 @@ const RCM = {
     let s = String(v ?? '').trim().replace(/[R$\s]/g, '');
     if (!s) return null;
     if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');  // "8.000" é oito mil
     const n = Number(s);
     return isNaN(n) ? null : n;
   },
@@ -108,6 +109,31 @@ const RCM = {
       };
     }
   },
+  // CNPJ -> cliente, para o orçamento e a OS. Já cadastrado: usa. Novo: busca na Receita e cadastra (a cópia para o
+  // Syndata entra na fila sozinha). Empresa não ativa não é cadastrada sem "forcar": volta { inativa: ficha }.
+  async clientePorCnpj(texto, forcar) {
+    const doc = RCM.so(texto);
+    if (doc.length !== 14) throw new Error('Digite os 14 números do CNPJ (com ou sem pontos).');
+    const t0 = performance.now();
+    const ja = await RCM.q(RCM.sb().from('clientes').select('codigo, nome').eq('documento', doc).limit(1));
+    if (ja.length) return { codigo: ja[0].codigo, texto: `Já é cliente: ${ja[0].codigo} · ${ja[0].nome}` };
+    const f = await RCM.cnpj(doc);
+    if (!/^ativa/i.test(f.situacao_receita || '') && !forcar) return { inativa: f };
+    const ficha = Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith('_')));
+    try {
+      const c = await RCM.q(RCM.sb().from('clientes').insert({ ...ficha, origem: 'cnpj' }).select('codigo').single());
+      return { codigo: c.codigo, texto: `Cliente ${c.codigo} cadastrado pela Receita (${((performance.now() - t0) / 1000).toFixed(1)} s)${f.ie ? ', IE ' + f.ie : ''}. Vai para o Syndata sozinho.` };
+    } catch (e) {
+      const m = /CLIENTE JÁ CADASTRADO: código (\d+)/.exec(e.message);  // outra pessoa cadastrou no mesmo instante
+      if (m) return { codigo: Number(m[1]), texto: `Já é cliente: ${m[1]}` };
+      throw e;
+    }
+  },
+  avisoInativa(f, acao) {
+    return `<p class="form-note"><strong>${RCM.esc(f.nome)}</strong> · ${RCM.esc(f.cidade || '')}/${RCM.esc(f.uf || '')} ·
+      situação na Receita: <strong>${RCM.esc(f.situacao_receita || 'desconhecida')}</strong>.
+      <button class="btn-secondary" onclick="${acao}">Cadastrar mesmo assim</button></p>`;
+  },
   async cepBusca(cep) {
     const c = RCM.so(cep);
     if (c.length !== 8) throw new Error('CEP precisa de 8 números');
@@ -116,6 +142,26 @@ const RCM = {
     if (d.erro) throw new Error('CEP não encontrado');
     return { cep: c, logradouro: (d.logradouro || '').toUpperCase() || null, bairro: RCM.mai(d.bairro),
              cidade: RCM.mai(d.localidade), uf: d.uf || null, ibge: Number(d.ibge) || null };
+  },
+  dataBr(iso) { return iso ? new Date(String(iso).slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : ''; },
+  hoje() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); },  // o dia daqui, não o de Londres
+  endereco(c) {
+    c = c || {};
+    return [[c.logradouro, c.numero].filter(Boolean).join(', '), c.bairro, [c.cidade, c.uf].filter(Boolean).join('/')].filter(Boolean).join(' – ');
+  },
+  // Modelo de PDF (modelos/*.html): {{campo}} e o bloco <!--ITEM-->. Igual ao preencher() do orcamento_pdf.py.
+  preencher(modelo, d) {
+    const a = modelo.indexOf('<!--ITEM-->'), b = modelo.indexOf('<!--/ITEM-->');
+    const bloco = modelo.slice(a + 11, b);
+    const troca = (t, obj) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => RCM.esc(obj[k] ?? ''));
+    let t = modelo.slice(0, a) + d.itens.map(it => troca(bloco, it)).join('') + modelo.slice(b + 12);
+    t = troca(t, d);
+    return t.replace(/(<br>\s*){2,}/g, '<br>').replace(/<br>\s*<\/div>/g, '</div>');
+  },
+  async modelo(nome) {
+    const r = await fetch(`modelos/${nome}.html`, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('Não abri o modelo do PDF. Aperte F5 e tente de novo.');
+    return r.text();
   },
   // Situação da cópia para o Syndata (fila) de vários registros de uma vez: { ref: linha mais nova }.
   async fila(tipo, refs) {

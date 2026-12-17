@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<!-- Modelo do PEDIDO DE VENDA da RCM (Bloco 5, 16/12/2026). Um só modelo para a tela (js/pedidos.js) e para o robô
+     (RCM/ferramentas/sistema_rcm/pedido_pdf.py). {{campo}} = texto; o bloco entre ITEM e /ITEM repete por item.
+     Mesmo visual do orçamento (modelos/orcamento.html), com lugar para o cliente assinar. -->
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Pedido {{numero}} · {{cliente_nome}} · RCM</title>
+<style>
+@page { size: A4; margin: 10mm 12mm 10mm; }
+* { box-sizing: border-box; }
+:root { --azul: #0f1e79; --laranja: #ef5400; --cinza: #5a6170; --linha: #cdd3e3; --fundo: #f5f7fc; }
+body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9.6pt; line-height: 1.38; color: #1c1c1c; margin: 0; }
+.cab { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--azul); padding-bottom: 7px; }
+.cab .logo { width: 44mm; }
+.cab .emp { text-align: right; font-size: 8pt; color: var(--cinza); line-height: 1.4; }
+.cab .emp b { color: var(--azul); font-size: 9.2pt; }
+.faixa { height: 3px; background: var(--laranja); margin-bottom: 10px; }
+.tit { display: flex; justify-content: space-between; align-items: flex-end; }
+.tit h1 { font-size: 16pt; color: var(--azul); margin: 0; letter-spacing: .5px; }
+.tit .num { font-size: 13pt; color: var(--laranja); font-weight: 800; letter-spacing: 1px; }
+.info { display: flex; gap: 8px; margin: 9px 0; }
+.info > div { flex: 1; border: 1px solid var(--linha); border-left: 3px solid var(--azul); background: var(--fundo); padding: 6px 9px; font-size: 8.8pt; }
+.info > div.cli { flex: 3; border-left-color: var(--laranja); }
+.rot { font-size: 7.4pt; font-weight: 700; color: var(--azul); letter-spacing: .8px; display: block; }
+.cli .nome { font-weight: 700; font-size: 10pt; }
+table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: 9.2pt; }
+td, th { border: 1px solid var(--linha); padding: 5px 7px; vertical-align: top; }
+th { background: var(--azul); color: #fff; text-align: left; font-weight: 600; font-size: 8.4pt; }
+td.q { text-align: center; font-weight: 700; color: var(--azul); width: 8%; }
+td.c { width: 9%; color: var(--cinza); font-size: 8.4pt; }
+td.r, th.r { text-align: right; white-space: nowrap; width: 15%; }
+tr:nth-child(even) td { background: rgba(245,247,252,.85); }
+.tots { margin-left: auto; width: 46%; }
+.tots td { border: none; padding: 3px 7px; background: none !important; }
+.tots td.r { font-weight: 600; }
+.tots tr.total td { border-top: 2px solid var(--laranja); font-size: 12pt; font-weight: 800; color: var(--azul); padding-top: 6px; }
+.obs { margin-top: 9px; border-left: 3px solid var(--laranja); background: #fff8f2; padding: 7px 10px; font-size: 8.6pt; white-space: pre-line; }
+.rod { margin-top: 12px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 9pt; }
+.rod .at b { color: var(--azul); font-size: 10pt; }
+.rod .val { text-align: right; color: var(--cinza); font-size: 8.4pt; }
+.assina { display: flex; gap: 14mm; margin-top: 20mm; font-size: 8.8pt; text-align: center; page-break-inside: avoid; }
+.assina > div { flex: 1; border-top: 1px solid #1c1c1c; padding-top: 4px; }
+.assina small { color: var(--cinza); }
+.vazio { display: none; }
+</style></head><body>
+
+<div class="cab">
+  <svg class="logo" viewBox="0 0 220 96" xmlns="http://www.w3.org/2000/svg">
+    <rect width="220" height="96" rx="4" fill="#0f1e79"/>
+    <rect y="66" width="220" height="30" fill="#ef5400"/>
+    <text x="110" y="58" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-style="italic" font-size="58" fill="#fff">RCM</text>
+    <text x="206" y="88" text-anchor="end" font-family="Arial, sans-serif" font-weight="700" font-size="17" letter-spacing="1.5" fill="#fff">DISTRIBUIDORA</text>
+  </svg>
+  <div class="emp">
+    <b>RCM DISTRIBUIDORA DE MÁQUINAS, EQUIPAMENTOS, PEÇAS E SERVIÇOS LTDA</b><br>
+    CNPJ 05.582.129/0001-79 · IE 10.360.111-2<br>
+    Av. Independência, Qd 08 Lt 16, Jd Monte Cristo<br>
+    Aparecida de Goiânia – GO · CEP 74.968-350<br>
+    (62) 3287-7251 · WhatsApp (62) 99607-8515
+  </div>
+</div>
+<div class="faixa"></div>
+
+<div class="tit">
+  <h1>PEDIDO DE VENDA</h1>
+  <div class="num">Nº {{numero}} <small style="font-size:8.5pt;color:var(--cinza);letter-spacing:0">{{referencia}}</small></div>
+</div>
+
+<div class="info">
+  <div class="cli"><span class="rot">CLIENTE</span>
+    <span class="nome">{{cliente_nome}}</span><br>
+    {{cliente_doc}}<br>
+    {{cliente_end}}<br>
+    {{cliente_fone}}
+  </div>
+  <div><span class="rot">DATA</span>{{data}}</div>
+  <div><span class="rot">VENDEDOR</span>{{vendedor}}</div>
+</div>
+
+<table>
+  <tr><th style="width:8%;text-align:center">Qtd</th><th style="width:9%">Código</th><th>Descrição</th><th class="r">Unitário</th><th class="r">Total</th></tr>
+  <!--ITEM-->
+  <tr><td class="q">{{qtd}}</td><td class="c">{{cod}}</td><td>{{descricao}}</td><td class="r">{{unit}}</td><td class="r">{{total}}</td></tr>
+  <!--/ITEM-->
+</table>
+
+<table class="tots">
+  <tr class="{{cls_sub}}"><td>Itens</td><td class="r">{{total_itens}}</td></tr>
+  <tr class="{{cls_acr}}"><td>Acréscimo</td><td class="r">{{acrescimo}}</td></tr>
+  <tr class="{{cls_desc}}"><td>Desconto</td><td class="r">- {{desconto}}</td></tr>
+  <tr class="{{cls_frete}}"><td>Frete</td><td class="r">{{frete}}</td></tr>
+  <tr class="total"><td>Total</td><td class="r">{{total_geral}}</td></tr>
+</table>
+
+<div class="info">
+  <div><span class="rot">PAGAMENTO</span>{{pagamento}}</div>
+  <div><span class="rot">ENTREGA</span>{{entrega}}</div>
+  <div class="{{cls_receber}}"><span class="rot">A RECEBER NA ENTREGA</span><b>{{receber}}</b></div>
+</div>
+
+<div class="obs {{cls_obs}}">{{observacao}}</div>
+
+<div class="assina">
+  <div>{{cliente_nome}}<br><small>Recebi os itens acima · data ____/____/______</small></div>
+  <div>RCM Distribuidora<br><small>Entregue por</small></div>
+</div>
+</body></html>

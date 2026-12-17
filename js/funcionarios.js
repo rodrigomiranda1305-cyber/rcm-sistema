@@ -87,7 +87,7 @@
       document.getElementById('fila-lista').innerHTML = l.length ? l.map(x => `
         <tr>
           <td>${RCM.dataHora(x.criado_em)}</td>
-          <td>${NOMES[x.tipo] || x.tipo} <strong>${RCM.esc(x.ref)}</strong>${x.dados && x.dados.nome ? '<br><small>' + RCM.esc(x.dados.nome) + '</small>' : ''}</td>
+          <td>${NOMES[x.tipo] || x.tipo} <strong>${RCM.esc((x.dados && x.dados.os) ? 'OS ' + x.dados.os : x.ref)}</strong>${x.dados && x.dados.nome ? '<br><small>' + RCM.esc(x.dados.nome) + '</small>' : ''}</td>
           <td><small>${RCM.esc(x.pedido_por || '')}</small></td>
           <td>${RCM.seloFila(x)}</td>
           <td><small>${RCM.esc(x.resultado || '')}</small></td>

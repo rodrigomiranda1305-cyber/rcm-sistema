@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!-- Modelo da ORDEM DE SERVIÇO da RCM Serviços (Bloco 4, 16/12/2026). {{campo}} = texto; o bloco ITEM repete por item.
+     "sem valores" = a classe semvalor no body esconde as colunas e os totais. Cabeçalho igual ao da OS do Syndata. -->
+<html lang="pt-BR"><head><meta charset="utf-8"><title>OS {{numero}} · {{cliente_nome}} · RCM</title>
+<style>
+@page { size: A4; margin: 10mm 12mm 10mm; }
+* { box-sizing: border-box; }
+:root { --azul: #0f1e79; --laranja: #ef5400; --cinza: #5a6170; --linha: #cdd3e3; --fundo: #f5f7fc; }
+body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9.6pt; line-height: 1.38; color: #1c1c1c; margin: 0; }
+.cab { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--azul); padding-bottom: 7px; }
+.cab .logo { width: 44mm; }
+.cab .emp { text-align: right; font-size: 8pt; color: var(--cinza); line-height: 1.4; }
+.cab .emp b { color: var(--azul); font-size: 10pt; }
+.faixa { height: 3px; background: var(--laranja); margin-bottom: 10px; }
+.tit { display: flex; justify-content: space-between; align-items: flex-end; }
+.tit h1 { font-size: 16pt; color: var(--azul); margin: 0; letter-spacing: .5px; }
+.tit small { font-size: 8pt; color: var(--cinza); font-weight: 400; letter-spacing: 0; }
+.tit .num { font-size: 14pt; color: var(--laranja); font-weight: 800; letter-spacing: 1px; }
+.info { display: flex; gap: 8px; margin: 9px 0; }
+.info > div { flex: 1; border: 1px solid var(--linha); border-left: 3px solid var(--azul); background: var(--fundo); padding: 6px 9px; font-size: 8.8pt; }
+.info > div.cli { flex: 3; border-left-color: var(--laranja); }
+.rot { font-size: 7.4pt; font-weight: 700; color: var(--azul); letter-spacing: .8px; display: block; }
+.cli .nome { font-weight: 700; font-size: 10pt; }
+.desc { border: 1px solid var(--linha); padding: 7px 10px; white-space: pre-line; min-height: 16mm; }
+table { width: 100%; border-collapse: collapse; margin: 9px 0 4px; font-size: 9.2pt; }
+td, th { border: 1px solid var(--linha); padding: 5px 7px; vertical-align: top; }
+th { background: var(--azul); color: #fff; text-align: left; font-weight: 600; font-size: 8.4pt; }
+td.q { text-align: center; font-weight: 700; color: var(--azul); width: 8%; }
+td.c { width: 10%; color: var(--cinza); font-size: 8.4pt; }
+td.r, th.r { text-align: right; white-space: nowrap; width: 15%; }
+.total { margin-left: auto; width: 46%; border-top: 2px solid var(--laranja); display: flex; justify-content: space-between; font-size: 12pt; font-weight: 800; color: var(--azul); padding: 6px 7px; }
+.linhas { border: 1px solid var(--linha); height: 26mm; margin-top: 4px; }
+.ass { display: flex; gap: 14mm; margin-top: 18mm; font-size: 8.8pt; text-align: center; }
+.ass div { flex: 1; border-top: 1px solid #1c1c1c; padding-top: 4px; }
+.cond { display: flex; gap: 8px; margin-top: 8px; font-size: 8.8pt; }
+.cond > div { flex: 1; border: 1px solid var(--linha); padding: 5px 9px; }
+.semvalor .val, .vazio { display: none !important; }
+</style></head><body class="{{cls_valor}}">
+
+<div class="cab">
+  <svg class="logo" viewBox="0 0 220 96" xmlns="http://www.w3.org/2000/svg">
+    <rect width="220" height="96" rx="4" fill="#0f1e79"/>
+    <rect y="66" width="220" height="30" fill="#ef5400"/>
+    <text x="110" y="58" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-style="italic" font-size="58" fill="#fff">RCM</text>
+    <text x="206" y="88" text-anchor="end" font-family="Arial, sans-serif" font-weight="700" font-size="17" letter-spacing="1.5" fill="#fff">SERVIÇOS</text>
+  </svg>
+  <div class="emp">
+    <b>RCM SERVIÇOS</b><br>
+    CNPJ 35.684.129/0001-40<br>
+    Rua da Consolação, Quadra 33 Lote 15, Setor Santo André<br>
+    Aparecida de Goiânia – GO · (62) 99607-8515
+  </div>
+</div>
+<div class="faixa"></div>
+
+<div class="tit"><h1>ORDEM DE SERVIÇO <small>(sem valor fiscal)</small></h1><div class="num">Nº {{numero}}</div></div>
+
+<div class="info">
+  <div class="cli"><span class="rot">CLIENTE</span>
+    <span class="nome">{{cliente_nome}}</span><br>
+    {{cliente_doc}}<br>
+    {{cliente_end}}<br>
+    {{cliente_fone}}
+  </div>
+  <div><span class="rot">ABERTURA</span>{{data}}<span class="rot" style="margin-top:5px">CONCLUSÃO</span>{{conclusao}}</div>
+  <div><span class="rot">TÉCNICO(S)</span>{{tecnicos}}</div>
+</div>
+
+<span class="rot">SERVIÇO SOLICITADO / DESCRIÇÃO</span>
+<div class="desc">{{descricao}}</div>
+
+<table class="{{cls_itens}}">
+  <tr><th style="width:8%;text-align:center">Qtd</th><th style="width:10%">Código</th><th>Serviços e peças</th><th class="r val">Unitário</th><th class="r val">Total</th></tr>
+  <!--ITEM-->
+  <tr><td class="q">{{qtd}}</td><td class="c">{{cod}}</td><td>{{descricao}}</td><td class="r val">{{unit}}</td><td class="r val">{{total}}</td></tr>
+  <!--/ITEM-->
+</table>
+<div class="total val"><span>Total</span><span>{{total_geral}}</span></div>
+
+<div class="cond {{cls_cond}}">
+  <div class="{{cls_pag}}"><span class="rot">PAGAMENTO</span>{{pagamento}}</div>
+  <div class="{{cls_gar}}"><span class="rot">GARANTIA</span>{{garantia}}</div>
+</div>
+
+<span class="rot" style="margin-top:10px">OBSERVAÇÕES TÉCNICAS</span>
+<div class="linhas"></div>
+
+<div class="ass"><div>{{cliente_nome}}<br>Assinatura do cliente · Data ___/___/______</div><div>Técnico da RCM</div></div>
+</body></html>
