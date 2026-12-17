@@ -174,7 +174,7 @@
     const linhas = itens.map(i => {
       const p = precos[i.produto] || {};
       const cs = corDe[i.produto] || [];
-      const tipos = p.categoria === 'servico' ? [] : [['padrao', 'mais barato'], ['varejo', 'varejo'], ['atacado', 'atacado'], ['distrib', 'distribuidora']];
+      const tipos = p.categoria === 'servico' ? [] : [['padrao', 'mais barato'], ['atacado', 'atacado'], ['distrib', 'distribuidora']];
       return `<tr>
         <td style="width:80px"><input type="number" min="0.001" step="1" value="${Number(i.quantidade)}" style="width:70px" ${dis}
               onchange="RCM_ORC.item(${i.id}, {quantidade: Number(this.value)})"></td>

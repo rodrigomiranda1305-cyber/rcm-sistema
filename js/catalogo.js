@@ -76,13 +76,13 @@
     const sub = [p.referencia && p.referencia !== String(p.codigo) ? 'ref ' + p.referencia : '', p.marca, cores ? 'cores: ' + cores.join(', ') : '']
       .filter(Boolean).map(RCM.esc).join(' · ');
     const tres = p.categoria === 'servico' ? '' :
-      `<br><small style="color:var(--text-light)">var ${RCM.moeda(p.preco_varejo)} · atac ${RCM.moeda(p.preco_atacado)} · dist ${RCM.moeda(p.preco_distrib)}</small>`;
+      `<br><small style="color:var(--text-light)">atac ${RCM.moeda(p.preco_atacado)} · dist ${RCM.moeda(p.preco_distrib)}</small>`;
     const fiscal = p.categoria === 'servico' ? `NFS-e ${RCM.esc(p.nfse_ctribnac || '')}` : (p.ncm ? 'NCM ' + RCM.esc(p.ncm) : '<span class="badge badge-pendente">sem NCM</span>');
     return `
       <tr style="cursor:pointer${p.ativo ? '' : ';opacity:.55'}" onclick="RCM_CATALOGO.editar(${p.codigo})">
         <td><strong>${p.codigo}</strong><br><small style="color:var(--text-light)">${UMA[p.categoria]}</small></td>
         <td>${RCM.esc(p.nome)}${p.ativo ? '' : ' <span class="badge">inativo</span>'}${sub ? `<br><small style="color:var(--text-light)">${sub}</small>` : ''}
-            ${p.atacado_fora ? '<br><span class="badge badge-pendente" title="O atacado não está entre a distribuidora e o varejo">conferir preços</span>' : ''}</td>
+            </td>
         <td><strong>${p.preco_padrao != null ? RCM.moeda(p.preco_padrao) : '-'}</strong>${tres}</td>
         <td>${fiscal}</td>
         <td>${p.codigo_syndata ? `<span class="badge badge-entregue">Syndata ${p.codigo_syndata}</span>` : '<span class="badge" title="Vai para o Syndata pelo robô quando um pedido com ele for levado para lá">só aqui</span>'}</td>
@@ -95,8 +95,7 @@
     const srv = cat === 'servico';
     const precos = srv
       ? RCM.campo('Valor do serviço (R$)', 'preco_varejo', num(p.preco_varejo), 'inputmode="decimal"')
-      : RCM.campo('Preço varejo (R$)', 'preco_varejo', num(p.preco_varejo), 'inputmode="decimal"') +
-        RCM.campo('Preço atacado (R$)', 'preco_atacado', num(p.preco_atacado), 'inputmode="decimal"') +
+      : RCM.campo('Preço atacado (R$)', 'preco_atacado', num(p.preco_atacado), 'inputmode="decimal"') +
         RCM.campo('Preço distribuidora (R$)', 'preco_distrib', num(p.preco_distrib), 'inputmode="decimal"');
     return `
       <div class="form-grid">
@@ -199,7 +198,7 @@
 
   function htmlSyndata(l, depois = 'null') {
     if (!l.length) return '';
-    const preco = s => { const v = [s.preco_varejo, s.preco_atacado, s.preco_distrib].map(Number).filter(x => x > 0); return v.length ? RCM.moeda(Math.min(...v)) : 'sem preço'; };
+    const preco = s => { const v = (s.natureza === 'S' ? [s.preco_varejo] : [s.preco_atacado, s.preco_distrib]).map(Number).filter(x => x > 0); return v.length ? RCM.moeda(Math.min(...v)) : 'sem preço'; };
     return '<p class="form-note" style="margin:10px 0 2px">Só no Syndata. Clique para puxar; dá para mudar antes de salvar:</p>' + l.map(s =>
       `<div style="padding:6px 4px;border-bottom:1px solid var(--border,#eee);cursor:pointer" onclick="RCM_CATALOGO.puxar(${s.codigo}, ${depois})">
         <strong>${s.codigo}</strong> · ${RCM.esc(s.nome)} · <strong>${preco(s)}</strong></div>`).join('');
@@ -250,7 +249,8 @@
         <div style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border,#e5e5e5)">
           <span style="flex:1"><strong>${s.codigo}</strong> · ${RCM.esc(s.nome)}${s.bloqueado ? ' <span class="badge">bloqueado lá</span>' : ''}<br>
             <small style="color:var(--text-light)">${[s.marca, s.ncm ? 'NCM ' + s.ncm : '', s.natureza === 'S' ? 'serviço' : '', s.tem_grade ? 'tem cor' : '',
-              s.preco_varejo != null ? 'var ' + RCM.moeda(s.preco_varejo) + ' · dist ' + RCM.moeda(s.preco_distrib) : 'sem preço'].filter(Boolean).map(RCM.esc).join(' · ')}</small></span>
+              s.natureza === 'S' ? (s.preco_varejo != null ? 'valor ' + RCM.moeda(s.preco_varejo) : 'sem preço')
+                : s.preco_atacado != null || s.preco_distrib != null ? 'atac ' + RCM.moeda(s.preco_atacado) + ' · dist ' + RCM.moeda(s.preco_distrib) : 'sem preço'].filter(Boolean).map(RCM.esc).join(' · ')}</small></span>
           ${noCat[s.codigo] ? `<button type="button" class="btn-secondary" onclick="RCM_CATALOGO.editar(${noCat[s.codigo]})">já está: abrir</button>`
                             : `<button type="button" class="btn-primary" onclick="RCM_CATALOGO.usarSyndata(${i})">usar</button>`}
         </div>`).join('') : '<p class="form-note">Não achei no Syndata. Preencha à mão abaixo.</p>';
@@ -264,7 +264,7 @@
     const por = (n, v) => { const f = form.querySelector(`[name=${n}]`); if (f && v != null && v !== '') { f.value = v; f.style.background = '#fff8d6'; } };
     por('nome', s.nome); por('referencia', s.referencia); por('marca', s.marca); por('unidade', s.unidade);
     if (cat !== 'servico') { por('ncm', s.ncm); por('custo', num(s.custo)); por('preco_atacado', num(s.preco_atacado)); por('preco_distrib', num(s.preco_distrib)); }
-    por('preco_varejo', num(s.preco_varejo));
+    else por('preco_varejo', num(s.preco_varejo));   // no serviço, preco_varejo é o valor; produto não usa varejo (Rodrigo, 17/12)
     form.querySelector('[name=codigo_syndata]').value = s.codigo;
     form.dataset.syndata = s.codigo;
     document.getElementById('ctl-syn-res').innerHTML = `<p class="form-note">Copiado do Syndata <strong>${s.codigo}</strong> (fica com o mesmo código). ${s.tem_grade ? '<strong>Tem cor no Syndata: ponha as cores e o Cód Grade abaixo.</strong> ' : ''}Confira e aperte Cadastrar.</p>`;

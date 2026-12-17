@@ -206,7 +206,7 @@
       for (const o of Storage.getOrdensServico()) for (const i of o.itens || []) usos[i.codigo] = (usos[i.codigo] || 0) + 1;
       const lista = [
         ...cat.filter(p => p.ativo).map((p, k) => ({ cod: p.codigo, nome: p.nome, preco: p.preco_padrao, servico: p.categoria === 'servico', nosso: true, k })),
-        ...syn.filter(s => !ja.includes(s.codigo) && !s.bloqueado).map((s, k) => ({ cod: s.codigo, nome: s.nome, preco: s.preco_varejo, servico: s.natureza === 'S', nosso: false, k })),
+        ...syn.filter(s => !ja.includes(s.codigo) && !s.bloqueado).map((s, k) => ({ cod: s.codigo, nome: s.nome, preco: s.natureza === 'S' ? s.preco_varejo : [s.preco_distrib, s.preco_atacado].map(Number).filter(x => x > 0).sort((x, y) => x - y)[0], servico: s.natureza === 'S', nosso: false, k })),
       ].sort((a, b) => (b.servico - a.servico) || ((usos[b.cod] || 0) - (usos[a.cod] || 0)) || (b.nosso - a.nosso) || (a.k - b.k)).slice(0, 10);
       res.innerHTML = lista.map(x => {
         const txt = `<strong>${x.cod}</strong> · ${RCM.esc(x.nome)} · <strong>${Number(x.preco) ? RCM.moeda(x.preco) : 'sem preço'}</strong>`;

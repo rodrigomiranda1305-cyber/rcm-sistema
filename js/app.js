@@ -1266,7 +1266,10 @@ function habilitarEdicaoPedido(id) {
   const corpo = `
     <div class="modal-info-grid" style="margin-bottom:16px">
       <div class="info-item"><span class="info-label">Nº Pedido</span><span class="info-value">#${esc(p.numeroPedido || '—')}</span></div>
-      <div class="info-item"><span class="info-label">Data</span><span class="info-value">${formatarData(p.data)}</span></div>
+      <div class="info-item">
+        <label class="edit-label" style="margin-bottom:4px;display:block">Data</label>
+        <input type="date" id="edit-data" class="edit-input" value="${esc((p.data || '').slice(0, 10))}">
+      </div>
       <div class="info-item" style="grid-column:1/-1">
         <label class="edit-label" style="margin-bottom:4px;display:block">Nome do Cliente</label>
         <input type="text" id="edit-cliente-nome" class="edit-input" value="${esc(p.cliente?.nome || '')}" placeholder="Nome do cliente" ${clienteFixo}>
@@ -1435,6 +1438,13 @@ async function salvarEdicaoPedido(id) {
   }
   const cidadeEditada = document.getElementById('edit-cidade')?.value?.trim();
   if (cidadeEditada !== undefined) p.cidade = cidadeEditada;
+  // Data do pedido (Rodrigo, 17/12): muda o mês na lista, no PDF e, no pedido do sistema, na comissão (gatilho do banco).
+  const dataEditada = document.getElementById('edit-data')?.value || '';
+  if (dataEditada && dataEditada !== (atual.data || '').slice(0, 10)) {
+    if (dataEditada < FIN_PEDIDOS_INICIO && (atual.data || '') >= FIN_PEDIDOS_INICIO
+        && !confirm(`Com data antes de ${formatarData(FIN_PEDIDOS_INICIO)} o pedido sai do Financeiro (Pedidos a Receber). Mudar mesmo assim?`)) return;
+    p.data = dataEditada;
+  }
   p.status    = calcularStatusPedido(p);
   p.nfEmitida = calcularNFPedido(p);
 
