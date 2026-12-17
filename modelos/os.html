@@ -1,39 +1,43 @@
 <!DOCTYPE html>
-<!-- Modelo da ORDEM DE SERVIÇO da RCM Serviços (Bloco 4, 16/12/2026). {{campo}} = texto; o bloco ITEM repete por item.
-     "sem valores" = a classe semvalor no body esconde as colunas e os totais. Cabeçalho igual ao da OS do Syndata. -->
+<!-- Modelo da ORDEM DE SERVIÇO da RCM Serviços (Bloco 4, 16/12/2026). Um só modelo para a tela (js/os.js) e para o robô (os_pdf.py).
+     {{campo}} = texto; o bloco ITEM repete por item. "sem valores" = a classe semvalor no body esconde as colunas e os totais.
+     Visual limpo igual ao do orçamento (Rodrigo, 17/12): cor só no logo, linhas finas cinza. -->
 <html lang="pt-BR"><head><meta charset="utf-8"><title>OS {{numero}} · {{cliente_nome}} · RCM</title>
 <style>
-@page { size: A4; margin: 10mm 12mm 10mm; }
+@page { size: A4; margin: 12mm 14mm; }
 * { box-sizing: border-box; }
-:root { --azul: #0f1e79; --laranja: #ef5400; --cinza: #5a6170; --linha: #cdd3e3; --fundo: #f5f7fc; }
-body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9.6pt; line-height: 1.38; color: #1c1c1c; margin: 0; }
-.cab { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--azul); padding-bottom: 7px; }
-.cab .logo { width: 44mm; }
-.cab .emp { text-align: right; font-size: 8pt; color: var(--cinza); line-height: 1.4; }
-.cab .emp b { color: var(--azul); font-size: 10pt; }
-.faixa { height: 3px; background: var(--laranja); margin-bottom: 10px; }
-.tit { display: flex; justify-content: space-between; align-items: flex-end; }
-.tit h1 { font-size: 16pt; color: var(--azul); margin: 0; letter-spacing: .5px; }
-.tit small { font-size: 8pt; color: var(--cinza); font-weight: 400; letter-spacing: 0; }
-.tit .num { font-size: 14pt; color: var(--laranja); font-weight: 800; letter-spacing: 1px; }
-.info { display: flex; gap: 8px; margin: 9px 0; }
-.info > div { flex: 1; border: 1px solid var(--linha); border-left: 3px solid var(--azul); background: var(--fundo); padding: 6px 9px; font-size: 8.8pt; }
-.info > div.cli { flex: 3; border-left-color: var(--laranja); }
-.rot { font-size: 7.4pt; font-weight: 700; color: var(--azul); letter-spacing: .8px; display: block; }
-.cli .nome { font-weight: 700; font-size: 10pt; }
-.desc { border: 1px solid var(--linha); padding: 7px 10px; white-space: pre-line; min-height: 16mm; }
-table { width: 100%; border-collapse: collapse; margin: 9px 0 4px; font-size: 9.2pt; }
-td, th { border: 1px solid var(--linha); padding: 5px 7px; vertical-align: top; }
-th { background: var(--azul); color: #fff; text-align: left; font-weight: 600; font-size: 8.4pt; }
-td.q { text-align: center; font-weight: 700; color: var(--azul); width: 8%; }
-td.c { width: 10%; color: var(--cinza); font-size: 8.4pt; }
+:root { --tinta: #262b38; --cinza: #6f7683; --linha: #e4e6ea; --traco: #c8ccd4; }
+body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9.6pt; line-height: 1.42; color: var(--tinta); margin: 0; }
+.cab { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--traco); padding-bottom: 10px; margin-bottom: 14px; }
+.cab .logo { width: 36mm; }
+.cab .emp { text-align: right; font-size: 8pt; color: var(--cinza); line-height: 1.45; }
+.cab .emp b { color: var(--tinta); font-size: 8.6pt; font-weight: 600; }
+.tit { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.tit h1 { font-size: 16pt; font-weight: 600; margin: 0; }
+.tit h1 small { font-size: 8pt; font-weight: 400; color: var(--cinza); margin-left: 6px; }
+.tit .num { font-size: 11.5pt; font-weight: 600; color: var(--cinza); }
+.info { display: flex; gap: 22px; margin-bottom: 14px; }
+.info > div { flex: 1; font-size: 9pt; }
+.info > div.cli { flex: 3.4; }
+.rot { display: block; font-size: 8pt; color: var(--cinza); margin-bottom: 1px; }
+.cli .nome { font-weight: 600; font-size: 10.4pt; }
+.bloco { margin-top: 14px; break-inside: avoid; }
+.bloco > .rot { border-bottom: 1px solid var(--traco); padding: 0 6px 3px; margin: 0; font-weight: 600; }
+.txt { padding: 6px; border-bottom: 1px solid var(--linha); white-space: pre-line; }
+table { width: 100%; border-collapse: collapse; font-size: 9.3pt; margin-top: 14px; }
+th { text-align: left; font-weight: 600; font-size: 8pt; color: var(--cinza); border-bottom: 1px solid var(--traco); padding: 4px 6px; }
+td { border-bottom: 1px solid var(--linha); padding: 7px 6px; vertical-align: top; }
+td.q, th.q { text-align: center; width: 8%; }
+td.c, th.c { width: 10%; color: var(--cinza); }
 td.r, th.r { text-align: right; white-space: nowrap; width: 15%; }
-.total { margin-left: auto; width: 46%; border-top: 2px solid var(--laranja); display: flex; justify-content: space-between; font-size: 12pt; font-weight: 800; color: var(--azul); padding: 6px 7px; }
-.linhas { border: 1px solid var(--linha); height: 26mm; margin-top: 4px; }
-.ass { display: flex; gap: 14mm; margin-top: 18mm; font-size: 8.8pt; text-align: center; }
-.ass div { flex: 1; border-top: 1px solid #1c1c1c; padding-top: 4px; }
-.cond { display: flex; gap: 8px; margin-top: 8px; font-size: 8.8pt; }
-.cond > div { flex: 1; border: 1px solid var(--linha); padding: 5px 9px; }
+tr { break-inside: avoid; }
+.total { margin: 6px 0 0 auto; width: 44%; display: flex; justify-content: space-between; font-size: 12.5pt; font-weight: 700; padding: 5px 6px 0; }
+.cond { display: flex; gap: 22px; }
+.cond > .bloco { flex: 1; }
+.pauta div { height: 8mm; border-bottom: 1px solid var(--linha); }
+.ass { display: flex; gap: 16mm; margin-top: 20mm; padding: 0 6px; font-size: 8.8pt; color: var(--cinza); text-align: center; break-inside: avoid; }
+.ass div { flex: 1; border-top: 1px solid var(--traco); padding-top: 4px; }
+.ass b { color: var(--tinta); font-weight: 600; }
 .semvalor .val, .vazio { display: none !important; }
 </style></head><body class="{{cls_valor}}">
 
@@ -48,29 +52,33 @@ td.r, th.r { text-align: right; white-space: nowrap; width: 15%; }
     <b>RCM SERVIÇOS</b><br>
     CNPJ 35.684.129/0001-40<br>
     Rua da Consolação, Quadra 33 Lote 15, Setor Santo André<br>
-    Aparecida de Goiânia – GO · (62) 99607-8515
+    Aparecida de Goiânia – GO · WhatsApp (62) 99607-8515
   </div>
 </div>
-<div class="faixa"></div>
 
-<div class="tit"><h1>ORDEM DE SERVIÇO <small>(sem valor fiscal)</small></h1><div class="num">Nº {{numero}}</div></div>
+<div class="tit">
+  <h1>Ordem de serviço<small>sem valor fiscal</small></h1>
+  <div class="num">Nº {{numero}}</div>
+</div>
 
 <div class="info">
-  <div class="cli"><span class="rot">CLIENTE</span>
+  <div class="cli"><span class="rot">Cliente</span>
     <span class="nome">{{cliente_nome}}</span><br>
     {{cliente_doc}}<br>
     {{cliente_end}}<br>
     {{cliente_fone}}
   </div>
-  <div><span class="rot">ABERTURA</span>{{data}}<span class="rot" style="margin-top:5px">CONCLUSÃO</span>{{conclusao}}</div>
-  <div><span class="rot">TÉCNICO(S)</span>{{tecnicos}}</div>
+  <div><span class="rot">Abertura</span>{{data}}<span class="rot" style="margin-top:6px">Conclusão</span>{{conclusao}}</div>
+  <div><span class="rot">Técnico(s)</span>{{tecnicos}}</div>
 </div>
 
-<span class="rot">SERVIÇO SOLICITADO / DESCRIÇÃO</span>
-<div class="desc">{{descricao}}</div>
+<div class="bloco">
+  <span class="rot">Serviço solicitado</span>
+  <div class="txt">{{descricao}}</div>
+</div>
 
 <table class="{{cls_itens}}">
-  <tr><th style="width:8%;text-align:center">Qtd</th><th style="width:10%">Código</th><th>Serviços e peças</th><th class="r val">Unitário</th><th class="r val">Total</th></tr>
+  <tr><th class="q">Qtd</th><th class="c">Código</th><th>Serviços e peças</th><th class="r val">Unitário</th><th class="r val">Total</th></tr>
   <!--ITEM-->
   <tr><td class="q">{{qtd}}</td><td class="c">{{cod}}</td><td>{{descricao}}</td><td class="r val">{{unit}}</td><td class="r val">{{total}}</td></tr>
   <!--/ITEM-->
@@ -78,12 +86,17 @@ td.r, th.r { text-align: right; white-space: nowrap; width: 15%; }
 <div class="total val"><span>Total</span><span>{{total_geral}}</span></div>
 
 <div class="cond {{cls_cond}}">
-  <div class="{{cls_pag}}"><span class="rot">PAGAMENTO</span>{{pagamento}}</div>
-  <div class="{{cls_gar}}"><span class="rot">GARANTIA</span>{{garantia}}</div>
+  <div class="bloco {{cls_pag}}"><span class="rot">Pagamento</span><div class="txt">{{pagamento}}</div></div>
+  <div class="bloco {{cls_gar}}"><span class="rot">Garantia</span><div class="txt">{{garantia}}</div></div>
 </div>
 
-<span class="rot" style="margin-top:10px">OBSERVAÇÕES TÉCNICAS</span>
-<div class="linhas"></div>
+<div class="bloco">
+  <span class="rot">Observações técnicas</span>
+  <div class="pauta"><div></div><div></div><div></div></div>
+</div>
 
-<div class="ass"><div>{{cliente_nome}}<br>Assinatura do cliente · Data ___/___/______</div><div>Técnico da RCM</div></div>
+<div class="ass">
+  <div><b>{{cliente_nome}}</b><br>Assinatura do cliente · Data ___/___/______</div>
+  <div><b>RCM Serviços</b><br>Técnico responsável</div>
+</div>
 </body></html>
