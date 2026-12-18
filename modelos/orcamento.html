@@ -4,8 +4,9 @@
      Visual limpo (Rodrigo, 16/12 23h): cor só no logo; "entrega programada" não aparece; parcelas pelo js/pagamento.js.
      Cabeçalho igual ao do Syndata, sem CNPJ nem inscrição e sem o site (o domínio vai mudar: pôr o novo aqui e na OS); fonte Arial (Rodrigo, 17/12).
      FOLHA A4 (Rodrigo, 17/12 noite): o script do fim corta o conteúdo em folhas de 210 x 297 mm, iguais na tela e no papel.
-     Margem da página = 0, e por isso o navegador não imprime a data e o título no alto. Em toda folha, no canto de baixo à
-     direita: a validade e "Preços sujeitos...". Só na última, no centro de baixo: a assinatura do cliente.
+     Margem da página = 0, e por isso o navegador não imprime a data e o título no alto. Em toda folha, embaixo, de margem a
+     margem e no centro (Rodrigo, 18/12: não fica mais no canto): a validade e "Preços sujeitos...", numa linha só, com um traço
+     em cima; o número da página vai à direita, na mesma linha. Só na última, no centro: a assinatura do cliente.
      Os blocos a cortar são os filhos diretos de #fonte (a tabela .itens é cortada linha a linha). -->
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=840"><title>{{codigo}} · {{cliente_nome}} · RCM</title>
 <style>
@@ -20,12 +21,15 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height:
 .folha { position: relative; width: 210mm; height: 297mm; margin: 8mm auto; background: #fff; overflow: hidden; box-shadow: 0 2px 14px rgba(0, 0, 0, .22); }
 .miolo { position: absolute; left: 12mm; right: 12mm; top: 10mm; bottom: 19mm; overflow: hidden; }
 .folha.ultima .miolo { bottom: 41mm; }
-.pe { position: absolute; right: 12mm; bottom: 7mm; text-align: right; color: var(--cinza); font-size: 7.8pt; line-height: 1.4; }
-.pag { position: absolute; left: 12mm; bottom: 7mm; color: var(--cinza); font-size: 7.8pt; }
+.pe { position: absolute; left: 12mm; right: 12mm; bottom: 7mm; padding-top: 2mm; border-top: 1px solid var(--traco); text-align: center; color: var(--cinza); font-size: 8.4pt; line-height: 1.4; }
+.pe span:empty { display: none; }
+.pe span:not(:empty) + span::before { content: "\00a0\00a0·\00a0\00a0"; }
+.pag { position: absolute; right: 12mm; bottom: 7mm; color: var(--cinza); font-size: 7.8pt; line-height: 1.5; }
 .assina { position: absolute; left: 50%; bottom: 19mm; width: 80mm; margin-left: -40mm; text-align: center; font-size: 8.6pt; }
 .assina .traco { border-top: 1px solid #333; margin-bottom: 3px; }
 #fonte { width: 210mm; margin: 0 auto; padding: 10mm 12mm; background: #fff; }
-#fonte .pe, #fonte .assina { position: static; margin: 8mm 0 0 auto; }
+#fonte .assina { position: static; margin: 8mm 0 0 auto; }
+#fonte .pe { position: static; margin: 8mm 0 0; }
 .cab { display: flex; align-items: center; gap: 14px; border: 1px solid #333; padding: 8px 14px; }
 .cab .logo { width: 38mm; flex: none; }
 .cab .razao { font-weight: 700; font-size: 10.6pt; letter-spacing: .2px; margin-bottom: 3px; }
@@ -127,7 +131,7 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height:
 <div class="obs {{cls_obs}}">{{observacao}}</div>
 
 <div class="assina" data-papel="assina"><div class="traco"></div>Assinatura do cliente</div>
-<div class="pe" data-papel="pe">{{validade_txt}}<br>Preços sujeitos à disponibilidade de estoque.</div>
+<div class="pe" data-papel="pe"><span>{{validade_txt}}</span><span>Preços sujeitos à disponibilidade de estoque.</span></div>
 </div>
 
 <script>
