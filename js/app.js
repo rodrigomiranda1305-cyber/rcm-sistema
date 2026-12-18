@@ -1697,7 +1697,7 @@ async function salvarPedido() {
 
   const existente = Storage.getPedidos().find(p => p.numeroPedido === numero);
   if (existente && existente.origem === 'sistema') {
-    mostrarToast(`O pedido ${numero} já está no sistema: nasceu do orçamento ORC-${String(existente.orcamento).padStart(4, '0')}. Não precisa importar.`, 'warning');
+    mostrarToast(`O pedido ${numero} já está no sistema: nasceu do orçamento O-${String(existente.orcamento).padStart(4, '0')}. Não precisa importar.`, 'warning');
     return;
   }
   if (existente) {

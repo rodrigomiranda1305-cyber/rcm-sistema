@@ -1,12 +1,14 @@
 // orcamentos.js — aba Orçamentos (Bloco 3, 16/12/2026).
-// As regras da RCM estão no BANCO (bloco3.sql): preço mais barato sem preço dito, preço dito vira "combinado",
-// cor padrão, observação do elevador, não envia sem pagamento. Esta tela só grava e mostra o que o banco devolve.
-// PDF: modelos/orcamento.html (o mesmo do robô orcamento_pdf.py). "Enviar ao cliente": fila orcamento_enviar
-// (robô: PDF + WhatsApp 8515 + aviso no Pendências; ALÇADAS linha 11).
+// As regras da RCM estão no BANCO (bloco3.sql e ajustes_1712.sql): preço de ATACADO sem preço dito (troca-se para
+// distribuidora no item), preço dito vira "combinado", cor padrão, observação do elevador.
+// Esta tela só grava e mostra o que o banco devolve. PDF: modelos/orcamento.html (o mesmo do robô orcamento_pdf.py).
+// 17/12 (Rodrigo): a tela não manda mais o orçamento pelo WhatsApp (o botão saiu); rascunho e cancelado podem ser
+// excluídos; cada data de pagamento pode ser mudada (orcamentos.pagamento_datas); número O-6000 em diante.
 (function () {
   const SIT = { rascunho: 'rascunho', enviado: 'enviado', aprovado: 'aprovado', perdido: 'perdido', virou_pedido: 'virou pedido', cancelado: 'cancelado' };
   const COR_SIT = { rascunho: 'badge-pendente', enviado: 'badge-aberto', aprovado: 'badge-entregue', perdido: '', virou_pedido: 'badge-nf', cancelado: '' };
   const PAGTOS = ['PIX', 'Boleto', 'Cartão de crédito', 'Link de pagamento', 'Dinheiro'];
+  const PODE_EXCLUIR = ['rascunho', 'cancelado'];
   let filtro = 'abertos';
   let atual = null;      // número do orçamento aberto no editor
   let meuVendedor;       // funcionário do login (vendedor padrão do orçamento novo)
@@ -26,10 +28,10 @@
           <div id="orc-cards" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
             <span id="orc-filtros" style="display:flex;gap:8px"></span>
-            <input id="orc-busca" class="orc-in" style="flex:1;min-width:240px" placeholder="Cliente ou número do orçamento (12 ou ORC-0012) · Enter abre para alterar">
+            <input id="orc-busca" class="orc-in" style="flex:1;min-width:240px" placeholder="Cliente ou número do orçamento (6012 ou O-6012) · Enter abre para alterar">
           </div>
           <div class="table-wrapper"><table class="data-table">
-            <thead><tr><th>Nº</th><th>Cliente</th><th>Vendedor</th><th>Total</th><th>Situação</th><th>Quando</th></tr></thead>
+            <thead><tr><th>Nº</th><th>Cliente</th><th>Vendedor</th><th>Total</th><th>Situação</th><th>Quando</th><th></th></tr></thead>
             <tbody id="orc-lista"></tbody></table></div>
         </div>
         <div id="orc-editor" style="display:none"></div>`;
@@ -68,10 +70,11 @@
           <td>${RCM.esc((o.funcionarios || {}).nome || '-')}</td>
           <td><strong>${RCM.moeda(o.total)}</strong></td>
           <td><span class="badge ${COR_SIT[o.situacao]}">${SIT[o.situacao]}</span></td>
-          <td>${quando}</td></tr>`;
-      }).join('') : '<tr><td colspan="6" class="empty-state">Nenhum orçamento aqui. Use "+ Novo orçamento".</td></tr>';
+          <td>${quando}</td>
+          <td>${PODE_EXCLUIR.includes(o.situacao) ? `<button class="btn-danger-sm" title="Excluir este orçamento" onclick="event.stopPropagation(); RCM_ORC.excluir(${o.numero}, '${o.codigo}')">Excluir</button>` : ''}</td></tr>`;
+      }).join('') : '<tr><td colspan="7" class="empty-state">Nenhum orçamento aqui. Use "+ Novo orçamento".</td></tr>';
     } catch (e) {
-      el('orc-lista').innerHTML = `<tr><td colspan="6">Erro: ${RCM.esc(e.message)}</td></tr>`;
+      el('orc-lista').innerHTML = `<tr><td colspan="7">Erro: ${RCM.esc(e.message)}</td></tr>`;
     }
   }
 
@@ -79,10 +82,10 @@
   async function abrirPeloNumero() {
     const v = el('orc-busca').value.trim();
     const n = Number(RCM.so(v));
-    if (n && /^(orc-?)?\s*\d+$/i.test(v)) {
+    if (n && /^(orc-?|o-?)?\s*\d+$/i.test(v)) {
       const r = await RCM.q(RCM.sb().from('orcamentos').select('numero').eq('numero', n).limit(1));
       if (r.length) return abrir(n);
-      return RCM.toast(`Não existe o ORC-${String(n).padStart(4, '0')}.`, 'error');
+      return RCM.toast(`Não existe o orçamento ${n}.`, 'error');
     }
     const linhas = el('orc-lista').querySelectorAll('tr[onclick]');
     if (linhas.length === 1) linhas[0].click();
@@ -174,7 +177,7 @@
     const linhas = itens.map(i => {
       const p = precos[i.produto] || {};
       const cs = corDe[i.produto] || [];
-      const tipos = p.categoria === 'servico' ? [] : [['padrao', 'mais barato'], ['atacado', 'atacado'], ['distrib', 'distribuidora']];
+      const tipos = p.categoria === 'servico' ? [] : [['atacado', 'atacado'], ['distrib', 'distribuidora']];
       return `<tr>
         <td style="width:80px"><input type="number" min="0.001" step="1" value="${Number(i.quantidade)}" style="width:70px" ${dis}
               onchange="RCM_ORC.item(${i.id}, {quantidade: Number(this.value)})"></td>
@@ -184,7 +187,8 @@
         <td style="white-space:nowrap">
           ${tipos.length ? `<select ${dis} onchange="RCM_ORC.item(${i.id}, {tipo_preco: this.value, preco: null})">
              ${tipos.map(([k, n]) => `<option value="${k}" ${i.tipo_preco === k ? 'selected' : ''}>${n}</option>`).join('')}
-             ${i.tipo_preco === 'combinado' ? '<option value="combinado" selected>combinado</option>' : ''}</select><br>` : ''}
+             ${i.tipo_preco === 'combinado' ? '<option value="combinado" selected>combinado</option>' : ''}
+             ${i.tipo_preco === 'padrao' ? '<option value="padrao" selected>padrão</option>' : ''}</select><br>` : ''}
           <input value="${Number(i.preco).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}" style="width:110px" inputmode="decimal" ${dis}
                  title="Digite outro valor para combinar o preço" onchange="RCM_ORC.item(${i.id}, {preco: RCM.num(this.value)})"></td>
         <td style="white-space:nowrap"><strong>${RCM.moeda(i.total)}</strong></td>
@@ -220,7 +224,7 @@
           <input value="${RCM.esc(o.pagamento || '')}" placeholder="ou escreva: boleto 3x · 1.000 no pix + 12x no cartão" ${dis} onchange="RCM_ORC.campo('pagamento', this.value)">
           ${previa(o)}</div>
         <div class="form-group"><label>Vendedor</label><select ${dis} onchange="RCM_ORC.campo('vendedor', this.value ? Number(this.value) : null)">${vendOpts}</select></div>
-        <div class="form-group"><label>WhatsApp do cliente (para enviar)</label>
+        <div class="form-group"><label>WhatsApp do cliente</label>
           <input value="${RCM.esc(RCM.fone(whats))}" placeholder="(62) 9 9999-9999" inputmode="tel" ${dis} onchange="RCM_ORC.campo('whatsapp', RCM.so(this.value) || null)"></div>
         <div class="form-group"><label>Validade</label><input type="date" value="${o.validade || ''}" ${dis} onchange="RCM_ORC.campo('validade', this.value || null)"></div>
         <div class="form-group"><label>Desconto (R$)</label><input value="${Number(o.desconto) ? Number(o.desconto).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}" inputmode="decimal" ${dis} onchange="RCM_ORC.campo('desconto', RCM.num(this.value) || 0)"></div>
@@ -232,13 +236,11 @@
               `<label><input type="radio" name="orc-obs" ${o.tipo_obs === k ? 'checked' : ''} ${dis} onclick="RCM_ORC.campo('tipo_obs', '${k}')"> ${n}</label>`).join('')}
           </div>
           <textarea rows="3" ${o.tipo_obs === 'livre' && !travado ? '' : 'readonly style="background:var(--bg-light,#f6f6f6)"'}
-            onchange="RCM_ORC.campo('observacao', this.value || null)">${RCM.esc(o.observacao || '')}</textarea>
-          ${o.tipo_obs !== 'livre' && !o.observacao ? '<small class="form-note">Sem elevador, a observação fica vazia (regra da RCM).</small>' : ''}</div>
+            onchange="RCM_ORC.campo('observacao', this.value || null)">${RCM.esc(o.observacao || '')}</textarea></div>
       </div>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 30px;padding-top:12px;border-top:1px solid var(--border,#e5e5e5)">
         <button class="btn-secondary" onclick="RCM_ORC.pdf()">Ver PDF / imprimir</button>
-        ${travado ? '' : `<button class="btn-primary" onclick="RCM_ORC.enviar()">Enviar ao cliente (WhatsApp)</button>`}
         ${o.situacao === 'virou_pedido' && o.pedido ? `<button class="btn-primary" onclick="RCM_PED.ver('${o.pedido}')">Ver o pedido</button>` : ''}
         ${['rascunho', 'enviado', 'aprovado'].includes(o.situacao) && itens.length ? `<button class="btn-success" onclick="RCM_ORC.gerarPedido()">Gerar pedido</button>` : ''}
         ${['rascunho', 'enviado'].includes(o.situacao) ? `<button class="btn-secondary" onclick="RCM_ORC.situacao('aprovado')">Cliente aprovou</button>
@@ -246,6 +248,7 @@
         ${['rascunho', 'enviado', 'perdido', 'aprovado'].includes(o.situacao) && o.situacao !== 'rascunho' ? `<button class="btn-secondary" onclick="RCM_ORC.situacao('rascunho')">Voltar a rascunho</button>` : ''}
         ${o.situacao === 'rascunho' ? `<button class="btn-danger-sm" onclick="RCM_ORC.situacao('cancelado')">Cancelar orçamento</button>` : ''}
         ${o.situacao === 'cancelado' ? `<button class="btn-primary" onclick="RCM_ORC.situacao('rascunho')">Reabrir para alterar</button>` : ''}
+        ${PODE_EXCLUIR.includes(o.situacao) ? `<button class="btn-danger-sm" style="margin-left:auto" onclick="RCM_ORC.excluir(${o.numero}, '${o.codigo}')">Excluir orçamento</button>` : ''}
       </div>`;
   }
 
@@ -332,6 +335,7 @@
   }
 
   async function campo(nome, valor, extra) {
+    if (nome === 'pagamento') extra = { ...(extra || {}), pagamento_datas: null };  // texto novo, parcelas novas: as datas mudadas à mão não valem mais
     try { await RCM.q(RCM.sb().from('orcamentos').update({ [nome]: valor, ...(extra || {}) }).eq('numero', atual)); }
     catch (e) { RCM.toast(e.message, 'error'); }
     abrir(atual);
@@ -363,32 +367,48 @@
     } catch (e) { RCM.toast(e.message, 'error'); }
   }
 
-  async function enviar() {
+  // Excluir: só rascunho ou cancelado (o banco confere). A cópia fica no histórico do banco.
+  async function excluir(numero, codigo) {
+    if (!confirm(`Excluir o orçamento ${codigo}? Ele some da lista e o número não volta.`)) return;
     try {
-      const d = await carregar(atual);
-      if (!d.itens.length) throw new Error('Ponha pelo menos um item.');
-      if (!(d.o.pagamento || '').trim()) throw new Error('Falta a forma de pagamento (o orçamento não sai sem ela).');
-      const w = RCM.so(d.o.whatsapp);
-      if (w.length < 10) throw new Error('Falta o WhatsApp do cliente (campo em Condições).');
-      if (!confirm(`Mandar o ${d.o.codigo} (${RCM.moeda(d.o.total)}) pelo WhatsApp da RCM para ${RCM.fone(w)}?`)) return;
-      await RCM.q(RCM.sb().from('fila').insert({ tipo: 'orcamento_enviar', ref: String(atual), dados: { whatsapp: w } }));
-      RCM.toast('Na fila: o robô gera o PDF e manda em até 2 minutos.', 'success');
-      abrir(atual);
-    } catch (e) {
-      RCM.toast(/fila_uma_aberta|duplicate/.test(e.message) ? 'Esse orçamento já está na fila para ser enviado.' : e.message, 'error');
-    }
+      await RCM.q(RCM.sb().from('orcamentos').delete().eq('numero', numero));
+      RCM.toast(`Orçamento ${codigo} excluído.`, 'success');
+    } catch (e) { RCM.toast(e.message, 'error'); }
+    lista();
+  }
+
+  // Data de uma parcela mudada à mão. Vazio = volta a data calculada.
+  async function dataPg(chave, valor) {
+    try {
+      const o = await RCM.q(RCM.sb().from('orcamentos').select('pagamento_datas').eq('numero', atual).single());
+      const d = { ...(o.pagamento_datas || {}) };
+      if (valor) d[chave] = valor; else delete d[chave];
+      await RCM.q(RCM.sb().from('orcamentos').update({ pagamento_datas: Object.keys(d).length ? d : null }).eq('numero', atual));
+    } catch (e) { RCM.toast(e.message, 'error'); }
+    abrir(atual);
   }
 
   // O pagamento escrito vira parcelas (js/pagamento.js), contadas da data do orçamento.
+  function diaDe(o) { const d = new Date(o.criado_em); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+
   function parcelas(o) {
-    const d = new Date(o.criado_em), dia = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-    return { html: RCM_PAGTO.html(o.pagamento, o.total, dia), aviso: RCM_PAGTO.ler(o.pagamento, o.total, dia).aviso };
+    const dia = diaDe(o);
+    return { html: RCM_PAGTO.html(o.pagamento, o.total, dia, o.pagamento_datas), aviso: RCM_PAGTO.ler(o.pagamento, o.total, dia).aviso };
   }
 
   function previa(o) {
     if (!(o.pagamento || '').trim() || !(Number(o.total) > 0)) return '';
-    const p = parcelas(o);
-    return `<div class="pg-previa">${p.html}</div>${p.aviso ? `<small style="color:#b45309">${RCM.esc(p.aviso)}</small>` : ''}`;
+    const p = parcelas(o), travado = ['virou_pedido', 'cancelado'].includes(o.situacao);
+    const campos = RCM_PAGTO.campos(o.pagamento, o.total, diaDe(o), o.pagamento_datas, 'RCM_ORC.dataPg', travado);
+    return `<div class="pg-previa">${p.html}</div>${p.aviso ? `<small style="color:#b45309">${RCM.esc(p.aviso)}</small>` : ''}
+      ${campos ? `<div class="pg-datas"><small>Datas do pagamento (mude a que precisar):</small>${campos}</div>` : ''}`;
+  }
+
+  function validadeTxt(o) {
+    if (!o.validade) return '';
+    const dias = Math.round((new Date(o.validade + 'T12:00') - new Date(diaDe(o) + 'T12:00')) / 864e5);
+    const ate = new Date(o.validade + 'T12:00').toLocaleDateString('pt-BR');
+    return dias > 1 ? `Orçamento válido por ${dias} dias, até ${ate}.` : `Orçamento válido até ${ate}.`;
   }
 
   // ── PDF (o mesmo modelo do robô) ─────────────────────────────────────────────
@@ -404,7 +424,7 @@
     return {
       codigo: o.codigo, cliente_nome: c.nome || o.cliente_nome || 'CONSUMIDOR FINAL', cliente_doc: doc, cliente_end: end,
       cliente_fone: RCM.fone(c.celular) || RCM.fone(c.telefone) || RCM.fone(o.whatsapp),
-      data: br(o.criado_em), validade: br(o.validade),
+      data: br(o.criado_em), validade: br(o.validade), validade_txt: validadeTxt(o),
       itens: itens.map(i => ({ qtd: q(i.quantidade), cod: String(i.produto), descricao: i.descricao, unit: RCM.moeda(i.preco), total: RCM.moeda(i.total) })),
       total_itens: RCM.moeda(ti), acrescimo_pct: String(acr).replace('.', ','), acrescimo: RCM.moeda(Math.round(ti * acr) / 100),
       desconto: RCM.moeda(des), frete: RCM.moeda(fr), total_geral: RCM.moeda(o.total),
@@ -417,12 +437,12 @@
 
   async function pdf() {
     const janela = window.open('', '_blank');  // abre já no clique (o navegador não bloqueia)
+    if (!janela) return RCM.toast('O navegador bloqueou a janela do PDF. Libere os pop-ups deste site.', 'error');
     try {
       const [d, modelo] = await Promise.all([carregar(atual), RCM.modelo('orcamento')]);
       janela.document.open();
       janela.document.write(RCM.preencher(modelo, dadosPdf(d)));
-      janela.document.close();
-      setTimeout(() => janela.print(), 400);
+      janela.document.close();   // abre como folha A4; quem quer papel clica em "Imprimir ou salvar em PDF" lá em cima
     } catch (e) { janela.close(); RCM.toast(e.message, 'error'); }
   }
 
@@ -431,5 +451,5 @@
     return RCM.preencher(await RCM.modelo('orcamento'), dadosPdf(await carregar(atual)));
   }
 
-  window.RCM_ORC = { cnpj, html, lista, filtrar, novo, abrir, trocarCliente, escolherCliente, addItem, item, tirar, campo, situacao, gerarPedido, enviar, pdf };
+  window.RCM_ORC = { cnpj, html, lista, filtrar, novo, abrir, trocarCliente, escolherCliente, addItem, item, tirar, campo, situacao, gerarPedido, excluir, dataPg, pdf };
 })();

@@ -18,7 +18,7 @@
 
   const daqui = p => !!p && p.origem === 'sistema';
   const noSyndata = p => (p.syndata || {}).numero;
-  const orc = n => `ORC-${String(n).padStart(4, '0')}`;
+  const orc = n => `O-${String(n).padStart(4, '0')}`;
 
   // ── Selo na lista (ao lado do número) ──────────────────────────────────────
   function selo(p) {
@@ -64,7 +64,30 @@
         ${conta.length > 1 ? conta.map(([n, v]) => l(n, RCM.moeda(v))).join('') : ''}
         ${l('Syndata', `<span id="ped-synd">${textoSyndata(p, filaDe[p.id])}</span>`)}
       </div>
+      ${pagamento(p)}
       ${p.observacao ? `<p class="form-note" style="white-space:pre-line">${RCM.esc(p.observacao)}</p>` : ''}`;
+  }
+
+  // Parcelas do pedido (js/pagamento.js, contadas da data do pedido) e a data de cada uma, que muda a qualquer hora.
+  const diaDe = p => String(p.data || '').slice(0, 10) || RCM.hoje();
+  function pagamento(p) {
+    if (!(p.pagamento || '').trim() || !(Number(p.valorTotal) > 0)) return '';
+    const campos = RCM_PAGTO.campos(p.pagamento, p.valorTotal, diaDe(p), p.pagamentoDatas, `RCM_PED.dataPg.bind(null, '${p.id}')`);
+    return `<div class="pg-previa">${RCM_PAGTO.html(p.pagamento, p.valorTotal, diaDe(p), p.pagamentoDatas)}</div>
+      ${campos ? `<div class="pg-datas"><small>Datas do pagamento (mude a que precisar):</small>${campos}</div>` : ''}`;
+  }
+
+  async function dataPg(id, chave, valor) {
+    const p = Storage.getPedido(id);
+    if (!p) return;
+    const d = { ...(p.pagamentoDatas || {}) };
+    if (valor) d[chave] = valor; else delete d[chave];
+    p.pagamentoDatas = d;
+    try {
+      await Storage.savePedido(p);
+      RCM.toast('Data do pagamento alterada.', 'success');
+    } catch (e) { RCM.toast('Erro ao salvar: ' + e.message, 'error'); }
+    verDetalhes(id);
   }
 
   function textoSyndata(p, l) {
@@ -332,7 +355,7 @@
       numero: p.numeroPedido, referencia: p.numeroPedido === p.numeroSistema ? '' : p.numeroSistema,
       cliente_nome: p.cliente.nome || c.nome || '', cliente_doc: doc, cliente_end: RCM.endereco(c) || p.cidade || '',
       cliente_fone: RCM.fone(c.celular) || RCM.fone(c.telefone),
-      data: RCM.dataBr(p.data), pagamento: p.pagamento || 'A combinar', entrega: p.tipoObs === 'retirada' ? 'Retirada em Goiânia' : 'Entrega programada',
+      data: RCM.dataBr(p.data), pagamento_html: RCM_PAGTO.html(p.pagamento, p.valorTotal, diaDe(p), p.pagamentoDatas), entrega: p.tipoObs === 'retirada' ? 'Retirada em Goiânia' : 'Entrega programada',
       receber: RCM.moeda(p.recebimentoEntrega), cls_receber: sim(p.recebimentoEntrega),
       itens: juntar(p.itens).map(i => ({ qtd: qtd(i.quantidade), cod: String(i.codigo || ''), descricao: i.descricao, unit: RCM.moeda(i.valorUnitario), total: RCM.moeda(i.valorTotal) })),
       total_itens: RCM.moeda(p.totalItens), acrescimo: RCM.moeda(p.acrescimo), desconto: RCM.moeda(p.desconto), frete: RCM.moeda(p.frete), total_geral: RCM.moeda(p.valorTotal),
@@ -355,11 +378,10 @@
       const doc = await html(id);
       janela.document.open();
       janela.document.write(doc);
-      janela.document.close();
-      setTimeout(() => janela.print(), 400);
+      janela.document.close();   // abre como folha A4; para o papel, o botão "Imprimir ou salvar em PDF" de cima
     } catch (e) { janela.close(); RCM.toast(e.message, 'error'); }
   }
 
   window.RCM_PED = { selo, info, botoes, aoAbrir, avisoExcluir, acertarConta, gerar, confirmarGerar, ver, verOrcamento, novo, levar, forma, maisForma,
-                     tirarForma, confirmarLevar, cancelar, informar, html, pdf, formasDoTexto, juntar };
+                     tirarForma, confirmarLevar, cancelar, informar, html, pdf, formasDoTexto, juntar, dataPg };
 })();

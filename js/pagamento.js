@@ -1,6 +1,8 @@
 // pagamento.js — lê a forma de pagamento escrita no orçamento e monta as parcelas (regras do Rodrigo, 16/12/2026):
 //   PIX, dinheiro e entrada: no dia do orçamento · boleto: o 1º sempre em 30 dias, os outros de 30 em 30 (a não ser que
 //   o texto diga os dias) · cartão: o valor da parcela. Vale com uma ou com várias formas ("1.000 no pix + 12x o restante").
+// Datas mudadas à mão (17/12): o 4º parâmetro, { "opção.linha.parcela": "2027-01-15" }, troca só a data daquela parcela.
+//   Linha sem data calculada (cartão, "na entrega") aceita uma data na chave "opção.linha.0" e ela sai escrita ao lado.
 // Uma conta só para a tela (js/orcamentos.js) e para o robô do PDF (orcamento_pdf.py chama este arquivo pelo Node).
 // O que ele não entende sai como foi escrito: nunca inventa valor nem data.
 (function (raiz) {
@@ -117,7 +119,23 @@
   }
 
   // -> { opcoes: [[linhas]], aviso, texto }   opcoes vazio = não deu para calcular: vale o texto
-  function ler(texto, total, dia) {
+  function ler(texto, total, dia, editadas) {
+    const r = calcular(texto, total, dia), ed = editadas && typeof editadas === 'object' ? editadas : {};
+    const iso = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    r.opcoes.forEach((op, o) => op.forEach((l, i) => {
+      l.chave = `${o}.${i}`;
+      if (l.datas.length) {
+        l.datas.forEach((d, p) => { if (iso(ed[`${o}.${i}.${p}`])) d.data = ed[`${o}.${i}.${p}`]; });
+        if (l.datas.length === 1) l.detalhe = dataBr(l.datas[0].data);
+      } else if (iso(ed[`${o}.${i}.0`])) {
+        l.quando = ed[`${o}.${i}.0`];
+        l.detalhe = [l.detalhe, dataBr(l.quando)].filter(Boolean).join(' · ');
+      }
+    }));
+    return r;
+  }
+
+  function calcular(texto, total, dia) {
     const r = { opcoes: [], aviso: '', texto: String(texto || '').trim(), mostraTexto: false };
     const soTexto = aviso => { r.opcoes = []; r.aviso = aviso || ''; return r; };
     total = r2(total);
@@ -161,8 +179,20 @@
     return r;
   }
 
-  function html(texto, total, dia) {
-    const r = ler(texto, total, dia);
+  // Campos de data para a tela: cada parcela (ou a linha, se ela não tem data calculada) com o seu. acao = nome da
+  // função da tela, chamada com (chave, data). Sem parcelas calculadas devolve ''.
+  function campos(texto, total, dia, editadas, acao, travado) {
+    const r = ler(texto, total, dia, editadas);
+    if (!r.opcoes.length) return '';
+    const dis = travado ? 'disabled' : '';
+    const um = (chave, rotulo, valor) => `<label class="pg-data"><span>${esc(rotulo)}</span><input type="date" value="${esc(valor || '')}" ${dis} onchange="${acao}('${chave}', this.value)"></label>`;
+    return r.opcoes.map((op, o) => (r.opcoes.length > 1 ? `<div class="pg-data-op">Opção ${o + 1}</div>` : '') + op.map(l => l.datas.length
+      ? l.datas.map((d, p) => um(`${l.chave}.${p}`, `${l.rotulo.replace(/ \d+x$/, '')}${l.datas.length > 1 ? ` ${p + 1}ª` : ''} · ${moeda(d.valor)}`, d.data)).join('')
+      : um(`${l.chave}.0`, `${l.rotulo} · ${moeda(l.valor)}`, l.quando)).join('')).join('');
+  }
+
+  function html(texto, total, dia, editadas) {
+    const r = ler(texto, total, dia, editadas);
     const escrito = `<div class="pg-t">${esc(r.texto || 'A combinar')}</div>`;
     if (!r.opcoes.length) return escrito;
     const um = l => `<div class="pg"><span class="pg-f">${esc(l.rotulo)}</span><span class="pg-d">${esc(l.detalhe)}</span><span class="pg-v">${moeda(l.valor)}</span></div>`
@@ -170,7 +200,7 @@
     return (r.mostraTexto ? escrito : '') + r.opcoes.map(o => o.map(um).join('')).join('<div class="pg-ou">ou</div>');
   }
 
-  const api = { ler, html };
+  const api = { ler, html, campos };
   raiz.RCM_PAGTO = api;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
@@ -179,7 +209,7 @@
       process.stdin.setEncoding('utf8');
       process.stdin.on('data', x => { e += x; }).on('end', () => {
         const d = JSON.parse(e);
-        process.stdout.write(JSON.stringify({ html: html(d.texto, d.total, d.dia), aviso: ler(d.texto, d.total, d.dia).aviso }));
+        process.stdout.write(JSON.stringify({ html: html(d.texto, d.total, d.dia, d.datas), aviso: ler(d.texto, d.total, d.dia).aviso }));
       });
     }
   }

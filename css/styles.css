@@ -3425,3 +3425,8 @@ select:focus, input:focus, textarea:focus {
 .pg-previa .pg-d { flex: 1; }
 .pg-previa .pg-b { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 14px; padding-bottom: 6px; color: #555; }
 .pg-previa .pg-ou { color: #777; }
+.pg-datas { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; }
+.pg-datas > small { flex: 0 0 100%; color: #555; }
+.pg-data { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #555; }
+.pg-data input { padding: 6px 8px; border: 1px solid #cfcfcf; border-radius: 6px; font-size: 13px; }
+.pg-data-op { flex: 0 0 100%; font-weight: 600; font-size: 12px; }

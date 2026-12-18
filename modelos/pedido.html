@@ -1,47 +1,77 @@
 <!DOCTYPE html>
-<!-- Modelo do PEDIDO DE VENDA da RCM (Bloco 5, 16/12/2026). Um só modelo para a tela (js/pedidos.js) e para o robô
-     (RCM/ferramentas/sistema_rcm/pedido_pdf.py). {{campo}} = texto; o bloco entre ITEM e /ITEM repete por item.
-     Mesmo visual do orçamento (modelos/orcamento.html), com lugar para o cliente assinar. -->
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Pedido {{numero}} · {{cliente_nome}} · RCM</title>
+<!-- Modelo do PEDIDO DE VENDA que nasce no Sistema RCM (Bloco 5, 16/12/2026). Um só modelo para a tela (js/pedidos.js)
+     e para o robô (RCM/ferramentas/sistema_rcm/pedido_pdf.py). {{campo}} = texto; {{&campo}} = HTML pronto; o bloco entre ITEM e /ITEM repete por item.
+     Desde 17/12 é a mesma FOLHA A4 do orçamento (modelos/orcamento.html): mesmo cabeçalho, mesmas parcelas (js/pagamento.js)
+     e o mesmo script do fim, que corta em folhas. Mexeu no script de um, copie no outro. -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=840"><title>Pedido {{numero}} · {{cliente_nome}} · RCM</title>
 <style>
-@page { size: A4; margin: 10mm 12mm 10mm; }
+@page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
-:root { --azul: #0f1e79; --laranja: #ef5400; --cinza: #5a6170; --linha: #cdd3e3; --fundo: #f5f7fc; }
-body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; font-size: 9.6pt; line-height: 1.38; color: #1c1c1c; margin: 0; }
-.cab { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--azul); padding-bottom: 7px; }
-.cab .logo { width: 44mm; }
-.cab .emp { text-align: right; font-size: 8pt; color: var(--cinza); line-height: 1.4; }
-.cab .emp b { color: var(--azul); font-size: 9.2pt; }
-.faixa { height: 3px; background: var(--laranja); margin-bottom: 10px; }
-.tit { display: flex; justify-content: space-between; align-items: flex-end; }
-.tit h1 { font-size: 16pt; color: var(--azul); margin: 0; letter-spacing: .5px; }
-.tit .num { font-size: 13pt; color: var(--laranja); font-weight: 800; letter-spacing: 1px; }
-.info { display: flex; gap: 8px; margin: 9px 0; }
-.info > div { flex: 1; border: 1px solid var(--linha); border-left: 3px solid var(--azul); background: var(--fundo); padding: 6px 9px; font-size: 8.8pt; }
-.info > div.cli { flex: 3; border-left-color: var(--laranja); }
-.rot { font-size: 7.4pt; font-weight: 700; color: var(--azul); letter-spacing: .8px; display: block; }
-.cli .nome { font-weight: 700; font-size: 10pt; }
-table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: 9.2pt; }
-td, th { border: 1px solid var(--linha); padding: 5px 7px; vertical-align: top; }
-th { background: var(--azul); color: #fff; text-align: left; font-weight: 600; font-size: 8.4pt; }
-td.q { text-align: center; font-weight: 700; color: var(--azul); width: 8%; }
-td.c { width: 9%; color: var(--cinza); font-size: 8.4pt; }
-td.r, th.r { text-align: right; white-space: nowrap; width: 15%; }
-tr:nth-child(even) td { background: rgba(245,247,252,.85); }
-.tots { margin-left: auto; width: 46%; }
-.tots td { border: none; padding: 3px 7px; background: none !important; }
-.tots td.r { font-weight: 600; }
-.tots tr.total td { border-top: 2px solid var(--laranja); font-size: 12pt; font-weight: 800; color: var(--azul); padding-top: 6px; }
-.obs { margin-top: 9px; border-left: 3px solid var(--laranja); background: #fff8f2; padding: 7px 10px; font-size: 8.6pt; white-space: pre-line; }
-.rod { margin-top: 12px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 9pt; }
-.rod .at b { color: var(--azul); font-size: 10pt; }
-.rod .val { text-align: right; color: var(--cinza); font-size: 8.4pt; }
-.assina { display: flex; gap: 14mm; margin-top: 20mm; font-size: 8.8pt; text-align: center; page-break-inside: avoid; }
-.assina > div { flex: 1; border-top: 1px solid #1c1c1c; padding-top: 4px; }
+:root { --tinta: #1a1a1a; --cinza: #5f6368; --linha: #dcdfe3; --traco: #9aa0a6; }
+html, body { margin: 0; padding: 0; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height: 1.38; color: var(--tinta); background: #e3e5e8; }
+.barra { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; gap: 10px; padding: 9px; background: #1a1a1a; }
+.barra button { font: 600 10pt Arial, sans-serif; padding: 8px 20px; border: 0; border-radius: 6px; background: #fff; color: #1a1a1a; cursor: pointer; }
+.barra button:hover { background: #e9e9e9; }
+.folha { position: relative; width: 210mm; height: 297mm; margin: 8mm auto; background: #fff; overflow: hidden; box-shadow: 0 2px 14px rgba(0, 0, 0, .22); }
+.miolo { position: absolute; left: 12mm; right: 12mm; top: 10mm; bottom: 19mm; overflow: hidden; }
+.folha.ultima .miolo { bottom: 41mm; }
+.pe { position: absolute; right: 12mm; bottom: 7mm; text-align: right; color: var(--cinza); font-size: 7.8pt; line-height: 1.4; }
+.pag { position: absolute; left: 12mm; bottom: 7mm; color: var(--cinza); font-size: 7.8pt; }
+.assina { position: absolute; left: 50%; bottom: 19mm; width: 80mm; margin-left: -40mm; text-align: center; font-size: 8.6pt; }
+.assina .traco { border-top: 1px solid #333; margin-bottom: 3px; }
+.assina.dupla { width: 160mm; margin-left: -80mm; display: flex; gap: 16mm; }
+.assina.dupla > div { flex: 1; }
 .assina small { color: var(--cinza); }
+#fonte { width: 210mm; margin: 0 auto; padding: 10mm 12mm; background: #fff; }
+#fonte .pe, #fonte .assina { position: static; margin: 8mm 0 0 auto; }
+.cab { display: flex; align-items: center; gap: 14px; border: 1px solid #333; padding: 8px 14px; }
+.cab .logo { width: 38mm; flex: none; }
+.cab .razao { font-weight: 700; font-size: 10.6pt; letter-spacing: .2px; margin-bottom: 3px; }
+.cab .ln { display: flex; align-items: center; gap: 7px; font-size: 9.2pt; line-height: 1.5; }
+.cab .ln svg { width: 13px; height: 13px; flex: none; }
+.tit { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; margin: 10px 0 8px; }
+.tit h1 { grid-column: 2; font-size: 13.5pt; font-weight: 700; margin: 0; letter-spacing: .3px; }
+.tit .num { justify-self: end; font-size: 12.5pt; font-weight: 700; }
+.tit .num small { font-size: 8.5pt; font-weight: 400; color: var(--cinza); }
+.dados { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 9pt; }
+.dados td { padding: 2px 0; vertical-align: top; border: none; }
+.dados .r { font-weight: 700; white-space: nowrap; padding-right: 8px; width: 1%; }
+.dados .nome { font-weight: 700; font-size: 10.6pt; }
+.dados .dir { text-align: right; white-space: nowrap; width: 1%; padding-left: 16px; }
+.dados .dir b { margin-right: 6px; }
+.itens { width: 100%; border-collapse: collapse; font-size: 9.2pt; border-top: 1px solid #333; }
+.itens th { text-align: left; font-weight: 700; font-size: 8.6pt; border-bottom: 1px solid #333; padding: 5px 6px; }
+.itens td { border-bottom: 1px solid var(--linha); padding: 6px 6px; vertical-align: top; }
+.itens .q { text-align: center; width: 7%; }
+.itens .c { width: 9%; }
+.itens .r { text-align: right; white-space: nowrap; width: 14%; }
+.tots { margin: 6px 0 0 auto; width: 44%; border-collapse: collapse; }
+.tots td { border: none; padding: 2px 6px; }
+.tots td.r { text-align: right; white-space: nowrap; }
+.tots tr.total td { font-size: 12pt; font-weight: 700; padding-top: 5px; border-top: 1px solid #333; }
+.bloco { padding-top: 14px; }
+.bloco > .rot { display: block; font-weight: 700; border-bottom: 1px solid #333; padding: 0 6px 3px; }
+.pg { display: flex; gap: 12px; padding: 6px; border-bottom: 1px solid var(--linha); }
+.pg-f { flex: 0 0 32%; font-weight: 700; }
+.pg-d { flex: 1; }
+.pg-v { white-space: nowrap; text-align: right; }
+.pg-b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 16px; padding: 6px; border-bottom: 1px solid var(--linha); font-size: 8.9pt; }
+.pg-ou { padding: 4px 6px; color: var(--cinza); border-bottom: 1px solid var(--linha); }
+.pg-t { padding: 6px; border-bottom: 1px solid var(--linha); }
+.obs { padding: 14px 6px 0; font-size: 8.4pt; color: var(--cinza); white-space: pre-line; }
 .vazio { display: none; }
+@media print {
+  body { background: #fff; }
+  .barra { display: none; }
+  .folha { margin: 0; box-shadow: none; height: 296.6mm; break-after: page; }
+  .folha.ultima { break-after: auto; }
+}
 </style></head><body>
 
+<div class="barra"><button onclick="window.print()">Imprimir ou salvar em PDF</button></div>
+
+<div id="fonte">
 <div class="cab">
   <svg class="logo" viewBox="0 0 220 96" xmlns="http://www.w3.org/2000/svg">
     <rect width="220" height="96" rx="4" fill="#0f1e79"/>
@@ -49,34 +79,28 @@ tr:nth-child(even) td { background: rgba(245,247,252,.85); }
     <text x="110" y="58" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-style="italic" font-size="58" fill="#fff">RCM</text>
     <text x="206" y="88" text-anchor="end" font-family="Arial, sans-serif" font-weight="700" font-size="17" letter-spacing="1.5" fill="#fff">DISTRIBUIDORA</text>
   </svg>
-  <div class="emp">
-    <b>RCM DISTRIBUIDORA DE MÁQUINAS, EQUIPAMENTOS, PEÇAS E SERVIÇOS LTDA</b><br>
-    CNPJ 05.582.129/0001-79 · IE 10.360.111-2<br>
-    Av. Independência, Qd 08 Lt 16, Jd Monte Cristo<br>
-    Aparecida de Goiânia – GO · CEP 74.968-350<br>
-    (62) 3287-7251 · WhatsApp (62) 99607-8515
+  <div>
+    <div class="razao">R C M DISTRIBUIDORA DE MAQUINAS E EQUIPAMENTOS</div>
+    <div class="ln"><svg viewBox="0 0 24 24"><path fill="#1a1a1a" d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/></svg>Av. Independência, QD.08 LT.16, Jardim Monte Cristo - Aparecida de Goiânia</div>
+    <div class="ln"><svg viewBox="0 0 24 24"><path fill="#1a1a1a" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>(62) 3282-3825</div>
+    <div class="ln"><svg viewBox="0 0 24 24"><path fill="#25d366" d="M12 1.5A10.4 10.4 0 0 0 3 17.2L1.6 22.4l5.4-1.4A10.4 10.4 0 1 0 12 1.5z"/><path fill="#fff" d="M8.7 6.6c-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.8.4s-1 1-1 2.5 1.1 2.9 1.2 3.1c.2.2 2.1 3.3 5.1 4.5 2.5 1 3 .8 3.6.7.5-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.4l-2.1-1c-.3-.1-.5-.2-.7.1l-.9 1.2c-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2z"/></svg>(62) 99607-8204</div>
   </div>
 </div>
-<div class="faixa"></div>
 
 <div class="tit">
-  <h1>PEDIDO DE VENDA</h1>
-  <div class="num">Nº {{numero}} <small style="font-size:8.5pt;color:var(--cinza);letter-spacing:0">{{referencia}}</small></div>
+  <h1>PEDIDO DE VENDA (SEM VALOR FISCAL)</h1>
+  <div class="num">Nº {{numero}} <small>{{referencia}}</small></div>
 </div>
 
-<div class="info">
-  <div class="cli"><span class="rot">CLIENTE</span>
-    <span class="nome">{{cliente_nome}}</span><br>
-    {{cliente_doc}}<br>
-    {{cliente_end}}<br>
-    {{cliente_fone}}
-  </div>
-  <div><span class="rot">DATA</span>{{data}}</div>
-  <div><span class="rot">VENDEDOR</span>{{vendedor}}</div>
-</div>
+<table class="dados">
+  <tr><td class="r">Vendedor(a):</td><td>{{vendedor}}</td><td class="dir"><b>Data:</b>{{data}}</td></tr>
+  <tr><td class="r">Cliente:</td><td class="nome" colspan="2">{{cliente_nome}}</td></tr>
+  <tr><td class="r">Endereço:</td><td colspan="2">{{cliente_end}}</td></tr>
+  <tr><td class="r">Documento:</td><td>{{cliente_doc}}</td><td class="dir"><b>Telefone:</b>{{cliente_fone}}</td></tr>
+</table>
 
-<table>
-  <tr><th style="width:8%;text-align:center">Qtd</th><th style="width:9%">Código</th><th>Descrição</th><th class="r">Unitário</th><th class="r">Total</th></tr>
+<table class="itens">
+  <tr><th class="q">Qtde</th><th class="c">Código</th><th>Descrição dos itens</th><th class="r">Vr Unit.</th><th class="r">Valor Total</th></tr>
   <!--ITEM-->
   <tr><td class="q">{{qtd}}</td><td class="c">{{cod}}</td><td>{{descricao}}</td><td class="r">{{unit}}</td><td class="r">{{total}}</td></tr>
   <!--/ITEM-->
@@ -90,16 +114,84 @@ tr:nth-child(even) td { background: rgba(245,247,252,.85); }
   <tr class="total"><td>Total</td><td class="r">{{total_geral}}</td></tr>
 </table>
 
-<div class="info">
-  <div><span class="rot">PAGAMENTO</span>{{pagamento}}</div>
-  <div><span class="rot">ENTREGA</span>{{entrega}}</div>
-  <div class="{{cls_receber}}"><span class="rot">A RECEBER NA ENTREGA</span><b>{{receber}}</b></div>
+<div class="bloco">
+  <span class="rot">Pagamento</span>
+  {{&pagamento_html}}
+</div>
+
+<div class="bloco">
+  <span class="rot">Entrega</span>
+  <div class="pg-t">{{entrega}}</div>
+  <div class="pg {{cls_receber}}"><span class="pg-f">A receber na entrega</span><span class="pg-d"></span><span class="pg-v"><b>{{receber}}</b></span></div>
 </div>
 
 <div class="obs {{cls_obs}}">{{observacao}}</div>
 
-<div class="assina">
-  <div>{{cliente_nome}}<br><small>Recebi os itens acima · data ____/____/______</small></div>
-  <div>RCM Distribuidora<br><small>Entregue por</small></div>
+<div class="assina dupla" data-papel="assina">
+  <div><div class="traco"></div>{{cliente_nome}}<br><small>Recebi os itens acima · data ____/____/______</small></div>
+  <div><div class="traco"></div>RCM Distribuidora<br><small>Entregue por</small></div>
 </div>
+</div>
+
+<script>
+// Corta o #fonte em folhas A4. Sem script (ou com erro), o #fonte fica como está e imprime corrido.
+(function () {
+  var fonte = document.getElementById('fonte');
+  if (!fonte) return;
+  var lista = function (x) { return Array.prototype.slice.call(x); };
+  var pe = fonte.querySelector('[data-papel="pe"]'), assina = fonte.querySelector('[data-papel="assina"]');
+  var blocos = lista(fonte.children).filter(function (b) { return !b.hasAttribute('data-papel') && !b.classList.contains('vazio'); });
+  var folhas = [], m;
+  var passou = function (x) { return x.scrollHeight > x.clientHeight + 1; };
+  function nova() {
+    var f = document.createElement('section');
+    f.className = 'folha';
+    m = document.createElement('div');
+    m.className = 'miolo';
+    f.appendChild(m);
+    if (pe) f.appendChild(pe.cloneNode(true));
+    document.body.insertBefore(f, fonte);
+    folhas.push(f);
+  }
+  nova();
+  blocos.forEach(function (b) {
+    if (b.tagName === 'TABLE' && b.classList.contains('itens')) {
+      var linhas = lista(b.rows), cab = linhas.shift(), t;
+      var tabela = function () { t = b.cloneNode(false); t.appendChild(document.createElement('tbody')).appendChild(cab.cloneNode(true)); m.appendChild(t); };
+      tabela();
+      linhas.forEach(function (tr) {
+        t.tBodies[0].appendChild(tr);
+        if (!passou(m)) return;
+        if (m.children.length === 1 && t.rows.length === 2) return;   // linha maior que a folha inteira: fica onde está
+        t.tBodies[0].removeChild(tr);
+        if (t.rows.length === 1) m.removeChild(t);   // não deixa o título da tabela sozinho no pé da folha
+        nova(); tabela(); t.tBodies[0].appendChild(tr);
+      });
+      return;
+    }
+    m.appendChild(b);
+    if (passou(m) && m.children.length > 1) { m.removeChild(b); nova(); m.appendChild(b); }
+  });
+  // A última folha guarda o lugar da assinatura: se o conteúdo não couber com ela, o último bloco desce para outra folha.
+  var ult = folhas[folhas.length - 1];
+  ult.classList.add('ultima');
+  if (passou(m) && m.children.length > 1) {
+    var desce = m.lastElementChild;
+    ult.classList.remove('ultima');
+    m.removeChild(desce);
+    nova();
+    m.appendChild(desce);
+    ult = folhas[folhas.length - 1];
+    ult.classList.add('ultima');
+  }
+  if (assina) ult.appendChild(assina);
+  if (folhas.length > 1) folhas.forEach(function (f, i) {
+    var p = document.createElement('div');
+    p.className = 'pag';
+    p.textContent = 'Página ' + (i + 1) + ' de ' + folhas.length;
+    f.appendChild(p);
+  });
+  fonte.parentNode.removeChild(fonte);
+})();
+</script>
 </body></html>
