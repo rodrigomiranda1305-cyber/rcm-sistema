@@ -258,7 +258,7 @@
   function esquecerFornecedores() { fornNomes = null; }
   async function listaFornecedores() {
     try {
-      if (!fornNomes) fornNomes = (await RCM.q(RCM.sb().from('fornecedores_cadastro').select('nome').eq('ativo', true).order('nome').limit(2000))).map(f => f.nome);
+      if (!fornNomes) fornNomes = (await RCM.q(RCM.sb().from('fornecedores_cadastro').select('nome').eq('ativo', true).in('tipo', ['produto', 'marca']).order('nome').limit(2000))).map(f => f.nome);
       const dl = document.getElementById('ctl-forn');
       if (dl) dl.innerHTML = fornNomes.map(n => `<option value="${RCM.esc(n)}">`).join('');
     } catch (e) { /* sem a lista o campo continua de digitar */ }
