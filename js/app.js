@@ -317,6 +317,7 @@ function renderizarDashboard() {
 
   const saldoForn = FORNECEDORES_LISTA.reduce((s, f) => s + calcularSaldoFornecedor(f), 0);
   setText('dash-saldo-fornecedores', formatarMoeda(saldoForn));
+  if (window.RCM_ESTOQUE) RCM_ESTOQUE.cartao();  // estoque a preço de custo: só aparece com produto contado
   const cardForn = document.getElementById('dash-forn-card');
   if (cardForn) {
     cardForn.classList.toggle('card-green', saldoForn >= 0);
@@ -728,6 +729,7 @@ async function marcarEntregue(id) {
   try {
     await Storage.savePedido(p);
     mostrarToast('Pedido marcado como Entregue!', 'success');
+    if (window.RCM_ESTOQUE) RCM_ESTOQUE.aposEntrega(p);
     renderizarPedidos();
     renderizarDashboard();
   } catch (e) {
@@ -745,6 +747,7 @@ async function desfazerEntregue(id) {
   try {
     await Storage.savePedido(p);
     mostrarToast('Pedido voltou para Em Aberto.', 'info');
+    if (window.RCM_ESTOQUE) RCM_ESTOQUE.aposEntrega(p);
     renderizarPedidos();
     renderizarDashboard();
   } catch (e) {
@@ -822,30 +825,9 @@ async function marcarItemEntregue(pedidoId, itemIdx, valor) {
   try {
     await Storage.savePedido(p);
 
-    // Baixa automática no estoque de produtos
-    if (valor === true && it.codigo) {
-      const prodEstoque = Storage.getEstoqueProdutoByCodigo(it.codigo);
-      if (prodEstoque) {
-        const qtd = it.quantidade || 1;
-        const novaQtd = prodEstoque.quantidade - qtd;
-        prodEstoque.quantidade = novaQtd;
-        prodEstoque.movimentacoes = [...(prodEstoque.movimentacoes || []), {
-          data: RCM.hoje(),
-          quantidade: -qtd,
-          motivo: `Saída automática — Entrega pedido #${p.numeroPedido || p.id}`
-        }];
-        await Storage.saveEstoqueProduto(prodEstoque);
-        if (novaQtd < 0) {
-          mostrarToast(`Atenção: estoque do produto "${it.codigo}" ficou negativo.`, 'warning');
-        } else {
-          mostrarToast('Item marcado como entregue. Estoque atualizado.', 'success');
-        }
-      } else {
-        mostrarToast(valor ? 'Item marcado como entregue.' : 'Entrega do item desfeita.', valor ? 'success' : 'info');
-      }
-    } else {
-      mostrarToast(valor ? 'Item marcado como entregue.' : 'Entrega do item desfeita.', valor ? 'success' : 'info');
-    }
+    // A baixa do estoque é feita pelo banco (gatilho estoque_do_pedido), só em produto já contado.
+    mostrarToast(valor ? 'Item marcado como entregue.' : 'Entrega do item desfeita.', valor ? 'success' : 'info');
+    if (window.RCM_ESTOQUE) RCM_ESTOQUE.aposEntrega({ itens: [it] });
 
     renderizarProdutos();
     renderizarDashboard();

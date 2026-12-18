@@ -210,11 +210,11 @@
       ${sec(1, 'Cliente')}${cliHtml}
 
       ${sec(2, 'Itens')}
-      ${travado ? '' : `<input id="orc-item-busca" class="orc-in" placeholder="Busque o item (catálogo ou Syndata): elevador 4t, 809, chave de roda..." autocomplete="off">
+      ${travado ? '' : `<input id="orc-item-busca" class="orc-in" placeholder="Busque o item (Produtos ou Syndata): elevador 4t, 809, chave de roda..." autocomplete="off">
       <div id="orc-item-res" class="orc-res"></div>`}
       <div class="table-wrapper" style="margin-top:8px"><table class="data-table">
         <thead><tr><th>Qtd</th><th>Item</th><th>Preço</th><th>Total</th><th></th></tr></thead>
-        <tbody>${linhas || '<tr><td colspan="5" class="empty-state">Nenhum item. Busque acima: aparece o que está no catálogo e no Syndata.</td></tr>'}</tbody>
+        <tbody>${linhas || '<tr><td colspan="5" class="empty-state">Nenhum item. Busque acima: aparece o que está em Produtos e no Syndata.</td></tr>'}</tbody>
       </table></div>
 
       ${sec(3, 'Condições')}
@@ -307,7 +307,7 @@
       if (n !== buscaN || !res.isConnected) return;
       res.innerHTML = l.map(p => `<div style="padding:6px 4px;border-bottom:1px solid var(--border,#eee);cursor:pointer;${p.ativo ? '' : 'opacity:.55'}" onclick="RCM_ORC.addItem(${p.codigo})">
           <strong>${p.codigo}</strong> · ${RCM.esc(p.nome)} · <strong>${RCM.moeda(p.preco_padrao)}</strong></div>`).join('')
-        || (falta.length ? '' : '<p class="form-note">Não achei no catálogo nem no Syndata. <a href="#" onclick="RCM_CATALOGO.criar(document.getElementById(\'orc-item-busca\').value, RCM_ORC.addItem); return false"><strong>Cadastrar agora</strong></a></p>');
+        || (falta.length ? '' : '<p class="form-note">Não achei em Produtos nem no Syndata. <a href="#" onclick="RCM_CATALOGO.criar(document.getElementById(\'orc-item-busca\').value, RCM_ORC.addItem); return false"><strong>Cadastrar agora</strong></a></p>');
       res.innerHTML += RCM_CATALOGO.htmlSyndata(falta, 'RCM_ORC.addItem');
     } catch (e) { res.innerHTML = `<p class="form-note">Erro: ${RCM.esc(e.message)}</p>`; }
   }
