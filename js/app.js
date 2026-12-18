@@ -1912,6 +1912,7 @@ function renderizarAssistenciaTecnica() {
           <td data-label="Recebimento">${badgeRecebimentoOS(o.recebimento)}</td>
           <td class="acoes">
             <button class="btn-icon btn-info" title="Ver detalhes" onclick="verDetalhesOS('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></button>
+            <button class="btn-icon btn-info" title="Ver PDF / imprimir" onclick="RCM_OS.pdf('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button>
             <button class="btn-icon btn-danger" title="Excluir OS" onclick="deletarOS('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
           </td>
         </tr>`).join('');
@@ -1978,6 +1979,7 @@ function renderizarOSFinalizadas() {
       <td data-label="Recebimento">${badgeRecebimentoOS(o.recebimento)}</td>
       <td class="acoes">
         <button class="btn-icon btn-info" title="Ver detalhes" onclick="verDetalhesOS('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="btn-icon btn-info" title="Ver PDF / imprimir" onclick="RCM_OS.pdf('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button>
         <button class="btn-icon btn-reabrir" title="Reabrir OS" onclick="reabrirOS('${o.id}')">&#8635; Reabrir</button>
         <button class="btn-icon btn-danger" title="Excluir OS" onclick="deletarOS('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
       </td>
@@ -2047,7 +2049,7 @@ function verDetalhesOS(id) {
 
   const rodape = `
     <button class="btn-secondary" onclick="fecharModal()">Fechar</button>
-    <button class="btn-secondary" onclick="RCM_OS.pdf('${o.id}')">PDF / imprimir</button>
+    <button class="btn-secondary" onclick="RCM_OS.pdf('${o.id}')">Ver PDF / imprimir</button>
     <button class="btn-edit" onclick="${o.origem === 'sistema' ? 'RCM_OS.abrir' : 'habilitarEdicaoOS'}('${o.id}')">Editar OS</button>
     ${o.nfse && o.nfse.numero ? '' : `<button class="btn-secondary" onclick="RCM_OS.nota('${o.id}')">Emitir NFS-e</button>`}
     ${o.status !== 'concluido'

@@ -329,14 +329,7 @@
       const doc = await html(id);
       janela.document.open();
       janela.document.write(doc);
-      janela.document.close();
-      // Barra só na tela (não sai no papel): com ou sem valores, um clique cada.
-      janela.document.body.insertAdjacentHTML('afterbegin', `<div class="so-tela" style="position:sticky;top:0;display:flex;gap:8px;padding:10px;background:#111;margin-bottom:10px">
-        <style>@media print{.so-tela{display:none!important}} .so-tela button{font:600 14px sans-serif;padding:9px 14px;border:0;border-radius:7px;cursor:pointer}</style>
-        <button id="com">Imprimir / salvar PDF</button><button id="sem">Imprimir sem valores</button></div>`);
-      const imprimir = sem => { janela.document.body.classList.toggle('semvalor', sem); janela.print(); };
-      janela.document.getElementById('com').onclick = () => imprimir(false);
-      janela.document.getElementById('sem').onclick = () => imprimir(true);
+      janela.document.close();   // abre como folha A4, igual ao orçamento; os botões de imprimir (com e sem valores) são do modelo
     } catch (e) { janela.close(); RCM.toast(e.message, 'error'); }
   }
 
