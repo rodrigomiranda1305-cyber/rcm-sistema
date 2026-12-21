@@ -1,0 +1,45 @@
+/* fin_visao.css — Financeiro › Visão geral (21/12/2026). Preto e branco, como o resto; vermelho só para vencido e saldo negativo. */
+.finv-topo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.finv-lido { font-size: 13px; color: var(--text-light); }
+.finv-h2 { font-size: 18px; font-weight: 700; margin: 30px 0 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; letter-spacing: -0.01em; }
+.finv-h2 small { font-size: 13px; font-weight: 500; color: var(--text-light); }
+.finv-h3 { font-size: 15px; font-weight: 600; margin: 18px 0 8px; }
+.finv-obs { font-size: 12px; color: var(--text-light); margin: 8px 0 0; }
+.finv-faixas { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.finv-fluxo { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.finv-tres { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 30px; }
+.finv-vencido { background: #fff7f7; border-color: #fecaca; }
+.finv-vencido .card-value { color: var(--danger); }
+.finv-pos { color: #15803d; }
+.finv-neg { color: var(--danger); }
+.card-value.finv-pos { color: #15803d; }
+.card-value.finv-neg { color: var(--danger); }
+.finv-semanas { margin-top: 12px; max-width: 640px; }
+.finv-aviso { order: 3; margin-top: 10px; font-size: 12px; font-weight: 600; color: #92400e; background: #fef3c7; padding: 4px 10px; border-radius: 20px; }
+.finv-periodo { font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.finv-btn-peq { font-size: 13px; padding: 6px 12px; }
+.finv-barras { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; }
+.finv-barras-total { font-size: 14px; margin-bottom: 8px; }
+.finv-barras-total span { color: var(--text-light); font-size: 12px; }
+.finv-barra { display: grid; grid-template-columns: 220px 1fr 130px 44px; gap: 12px; align-items: center; padding: 7px 4px; cursor: pointer; border-radius: 6px; }
+.finv-barra:hover { background: #f4f4f5; }
+.finv-barra-nome { font-size: 14px; }
+.finv-barra-trilho { background: #f4f4f5; border-radius: 4px; height: 10px; overflow: hidden; }
+.finv-barra-cheia { display: block; background: #111; height: 100%; border-radius: 4px; }
+.finv-barra-valor { font-size: 14px; font-weight: 600; text-align: right; }
+.finv-barra-pct { font-size: 12px; color: var(--text-light); text-align: right; }
+.finv-num { text-align: right; white-space: nowrap; }
+.finv-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+.finv-cartao { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.finv-cartao-vazio { font-size: 14px; color: var(--text-light); }
+.finv-cartao-topo { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; width: 100%; }
+.finv-cartao-topo span { font-size: 12px; color: var(--text-light); }
+.finv-cartao-total { font-size: 15px; }
+.finv-lanc { width: 100%; font-size: 13px; }
+.finv-apagado td { color: var(--text-muted); }
+#finv-lista { margin-top: 10px; scroll-margin-top: 20px; }
+@media (max-width: 640px) {
+  .finv-barra { grid-template-columns: 1fr 110px; }
+  .finv-barra-trilho, .finv-barra-pct { display: none; }
+  .finv-cartoes { grid-template-columns: 1fr; }
+}
