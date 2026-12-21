@@ -1807,6 +1807,7 @@ function badgeStatusOS(status) {
 function badgeRecebimentoOS(recebimento) {
   if (recebimento === 'recebido') return '<span class="badge badge-receb-recebido">Recebido</span>';
   if (recebimento === 'parcial')  return '<span class="badge badge-receb-parcial">Recebido Parcial</span>';
+  if (recebimento === 'deve_cobrar') return '<span class="badge badge-receb-cobrar">&#9888; Deve Cobrar</span>';
   return '<span class="badge badge-receb-aberto">Em Aberto</span>';
 }
 
@@ -1883,6 +1884,9 @@ function renderizarAssistenciaTecnica() {
     return '';
   });
 
+  // DEVE COBRAR (21/12, Rodrigo): sempre no topo, entre elas a ordem não importa; recebida, volta para a ordem normal
+  ordens = [...ordens.filter(o => o.recebimento === 'deve_cobrar'), ...ordens.filter(o => o.recebimento !== 'deve_cobrar')];
+
   const tbody = document.getElementById('os-tbody');
   const empty = document.getElementById('os-empty');
   const table = document.getElementById('os-table');
@@ -1896,7 +1900,7 @@ function renderizarAssistenciaTecnica() {
       table.style.display = '';
       empty.style.display = 'none';
       tbody.innerHTML = ordens.map(o => `
-        <tr>
+        <tr${o.recebimento === 'deve_cobrar' ? ' class="row-deve-cobrar" title="DEVE COBRAR: o cliente já deve pagar"' : ''}>
           <td data-label="Nº OS"><strong>#${o.numeroOS || '—'}</strong></td>
           <td data-label="Data">${formatarData(o.dataAbertura)}</td>
           <td data-label="Cliente">
@@ -1992,7 +1996,7 @@ function renderizarResumoOS() {
   const mesAtual = `${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
 
   const emAndamento  = ordens.filter(o => (o.status || 'em_andamento') === 'em_andamento');
-  const aReceber     = ordens.filter(o => (o.recebimento || 'aberto') === 'aberto')
+  const aReceber     = ordens.filter(o => ['aberto', 'deve_cobrar'].includes(o.recebimento || 'aberto'))
                               .reduce((s, o) => s + (Number(o.valorTotal) || 0), 0);
   const concluidasMes = ordens.filter(o => o.status === 'concluido' && obterMesAno(o.dataAbertura) === mesAtual);
 
@@ -2055,6 +2059,11 @@ function verDetalhesOS(id) {
     ${o.status !== 'concluido'
       ? `<button class="btn-success" onclick="fecharModal();marcarConcluidoOS('${o.id}')">&#10003; Concluído</button>`
       : `<button class="btn-warning" onclick="fecharModal();desfazerConcluidoOS('${o.id}')">&#8635; Desfazer Concluído</button>`}
+    ${o.recebimento === 'deve_cobrar'
+      ? `<button class="btn-secondary" onclick="fecharModal();marcarDeveCobrarOS('${o.id}', false)">Tirar Deve Cobrar</button>`
+      : o.recebimento !== 'recebido'
+        ? `<button class="btn-danger" onclick="fecharModal();marcarDeveCobrarOS('${o.id}', true)">&#9888; Deve Cobrar</button>`
+        : ''}
     ${o.recebimento !== 'recebido'
       ? `<button class="btn-nf" onclick="fecharModal();marcarRecebidoOS('${o.id}')">Recebido</button>`
       : `<button class="btn-warning" onclick="fecharModal();desfazerRecebidoOS('${o.id}')">&#8635; Desfazer Recebido</button>`}
@@ -2100,6 +2109,18 @@ async function marcarRecebidoOS(id) {
   try {
     await Storage.saveOrdemServico(o);
     mostrarToast('Recebimento marcado como Recebido!', 'success');
+    renderizarAssistenciaTecnica();
+  } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
+}
+
+// DEVE COBRAR: o cliente já deve pagar (combinado vencido ou atrasado). Linha vermelha no topo da lista até receber.
+async function marcarDeveCobrarOS(id, ligar) {
+  const o = Storage.getOrdemServico(id);
+  if (!o) return;
+  o.recebimento = ligar ? 'deve_cobrar' : 'aberto';
+  try {
+    await Storage.saveOrdemServico(o);
+    mostrarToast(ligar ? 'OS marcada como DEVE COBRAR.' : 'OS voltou para Em Aberto.', ligar ? 'warning' : 'info');
     renderizarAssistenciaTecnica();
   } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
 }
@@ -2228,6 +2249,7 @@ function habilitarEdicaoOS(id) {
         <label class="edit-label">Recebimento</label>
         <select id="edit-os-status-recebimento" class="edit-input">
           <option value="aberto"   ${(o.recebimento || 'aberto') === 'aberto'   ? 'selected' : ''}>Em Aberto</option>
+          <option value="deve_cobrar" ${o.recebimento === 'deve_cobrar' ? 'selected' : ''}>Deve Cobrar</option>
           <option value="parcial"  ${o.recebimento === 'parcial'  ? 'selected' : ''}>Recebido Parcial</option>
           <option value="recebido" ${o.recebimento === 'recebido' ? 'selected' : ''}>Recebido</option>
         </select>
