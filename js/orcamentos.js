@@ -137,7 +137,65 @@
     const precos = prods.length ? await RCM.q(RCM.sb().from('produtos').select('codigo, categoria, preco_varejo, preco_atacado, preco_distrib, preco_padrao').in('codigo', prods)) : [];
     const vendedores = (await RCM_FUNC.lista()).filter(f => f.vendedor && f.ativo);
     const fila = (await RCM.fila('orcamento_enviar', [numero]))[String(numero)];
+    await transportadoras();
     return { o, itens, cli, cores, precos: Object.fromEntries(precos.map(p => [p.codigo, p])), vendedores, fila };
+  }
+
+  // ── Acréscimos, frete e desconto (21/12, Rodrigo: "copie o do Syndata") ─────
+  // Como a janela "Acréscimos, Frete e Outras Despesas" do Fechamento do Syndata: acréscimo em % ou em R$, transportadora
+  // e valor do frete, e ao lado os Valores Totais. A conta e a regra ficam no banco (ajustes_2112_frete.sql):
+  // em % o acréscimo acompanha os itens; em R$ fica fixo.
+  let transps = null;    // sugestões da transportadora: fornecedores de transporte + as já usadas em orçamento
+  async function transportadoras() {
+    if (transps) return transps;
+    try {
+      const [f, o] = await Promise.all([
+        RCM.q(RCM.sb().from('fornecedores_cadastro').select('nome')
+          .or('nome.ilike.*transp*,nome.ilike.*logist*,nome.ilike.*cargas*,cnae_descricao.ilike.*transporte rodovi*').limit(300)),
+        RCM.q(RCM.sb().from('orcamentos').select('transportadora').not('transportadora', 'is', null).limit(500))]);
+      transps = [...new Set([...o.map(x => x.transportadora), ...f.map(x => x.nome)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    } catch (e) { return []; }   // sem sugestões: o campo continua aceitando texto livre
+    return transps;
+  }
+
+  function quadroAcrescimos(o, dis) {
+    const v2 = x => Number(x) ? Number(x).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+    const ti = Number(o.total_itens) || 0, acr = Number(o.acrescimo) || 0;
+    const pct = Number(o.acrescimo_pct) || (ti && acr ? Math.round(acr / ti * 10000) / 100 : 0);
+    const nota = Number(o.acrescimo_pct) ? 'Em %: muda junto se os itens mudarem.' : (acr ? 'Em R$: fica fixo se os itens mudarem.' : 'Digite em % ou em R$: um calcula o outro.');
+    const tot = (n, v, cls) => `<div class="t ${cls || ''}"><span>${n}</span><span>${RCM.moeda(v)}</span></div>`;
+    return `
+      <div class="acr-quadro">
+        <div class="acr-parte"><b>Acréscimos</b>
+          <div class="acr-linha">
+            <label>Acréscimo (%)<input value="${pct ? pct.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : ''}" inputmode="decimal" placeholder="0" ${dis}
+              onchange="RCM_ORC.campo('acrescimo_pct', RCM.num(this.value) || 0)"></label>
+            <span class="ou">ou</span>
+            <label>Acréscimo (R$)<input value="${v2(acr)}" inputmode="decimal" placeholder="0,00" ${dis}
+              onchange="RCM_ORC.campo('acrescimo', RCM.num(this.value) || 0)"></label>
+          </div>
+          <div class="acr-nota">${nota}</div>
+          <div class="acr-linha" style="margin-top:10px">
+            <label>Desconto (R$)<input value="${v2(o.desconto)}" inputmode="decimal" placeholder="0,00" ${dis}
+              onchange="RCM_ORC.campo('desconto', RCM.num(this.value) || 0)"></label>
+          </div>
+        </div>
+        <div class="acr-parte"><b>Frete</b>
+          <div class="acr-linha">
+            <label>Transportadora<input class="txt" list="orc-transps" value="${RCM.esc(o.transportadora || '')}" placeholder="opcional" autocomplete="off" ${dis}
+              onchange="RCM_ORC.campo('transportadora', this.value.trim() || null)"></label>
+          </div>
+          <datalist id="orc-transps">${(transps || []).map(t => `<option value="${RCM.esc(t)}">`).join('')}</datalist>
+          <div class="acr-linha">
+            <label>Valor do frete (R$)<input value="${v2(o.frete)}" inputmode="decimal" placeholder="0,00" ${dis}
+              onchange="RCM_ORC.campo('frete', RCM.num(this.value) || 0)"></label>
+          </div>
+        </div>
+        <div class="acr-parte acr-tot"><b>Valores totais</b>
+          ${tot('Valor bruto (itens)', ti)}${tot('Frete (+)', o.frete)}${tot('Acréscimos (+)', acr)}${tot('Descontos (−)', o.desconto)}
+          ${tot('Valor final', o.total, 'final')}
+        </div>
+      </div>`;
   }
 
   async function abrir(numero, focoCliente) {
@@ -217,7 +275,10 @@
         <tbody>${linhas || '<tr><td colspan="5" class="empty-state">Nenhum item. Busque acima: aparece o que está em Produtos e no Syndata.</td></tr>'}</tbody>
       </table></div>
 
-      ${sec(3, 'Condições')}
+      ${sec(3, 'Acréscimos, frete e desconto')}
+      ${quadroAcrescimos(o, dis)}
+
+      ${sec(4, 'Condições')}
       <div class="form-grid">
         <div class="form-group" style="grid-column:1/-1"><label>Forma de pagamento * (o orçamento não sai sem ela)</label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${PAGTOS.map(p => `<button type="button" class="${o.pagamento === p ? 'btn-primary' : 'btn-secondary'}" ${dis} onclick="RCM_ORC.campo('pagamento', '${p}')">${p}</button>`).join('')}</div>
@@ -227,9 +288,6 @@
         <div class="form-group"><label>WhatsApp do cliente</label>
           <input value="${RCM.esc(RCM.fone(whats))}" placeholder="(62) 9 9999-9999" inputmode="tel" ${dis} onchange="RCM_ORC.campo('whatsapp', RCM.so(this.value) || null)"></div>
         <div class="form-group"><label>Validade</label><input type="date" value="${o.validade || ''}" ${dis} onchange="RCM_ORC.campo('validade', this.value || null)"></div>
-        <div class="form-group"><label>Desconto (R$)</label><input value="${Number(o.desconto) ? Number(o.desconto).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}" inputmode="decimal" ${dis} onchange="RCM_ORC.campo('desconto', RCM.num(this.value) || 0)"></div>
-        <div class="form-group"><label>Frete (R$)</label><input value="${Number(o.frete) ? Number(o.frete).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}" inputmode="decimal" ${dis} onchange="RCM_ORC.campo('frete', RCM.num(this.value) || 0)"></div>
-        <div class="form-group"><label>Acréscimo (%)</label><input value="${Number(o.acrescimo_pct) || ''}" inputmode="decimal" ${dis} onchange="RCM_ORC.campo('acrescimo_pct', RCM.num(this.value) || 0)"></div>
         <div class="form-group" style="grid-column:1/-1"><label>Observação</label>
           <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px">
             ${[['padrao', 'padrão (entrega)'], ['retirada', 'retirada em Goiânia'], ['nenhuma', 'nenhuma'], ['livre', 'escrever']].map(([k, n]) =>
@@ -419,14 +477,14 @@
     let doc = RCM.doc(c.documento);
     doc = doc ? (RCM.so(c.documento).length === 14 ? 'CNPJ ' : 'CPF ') + doc : '';
     if (doc && c.ie && doc.startsWith('CNPJ')) doc += ' · IE ' + c.ie;
-    const ti = Number(o.total_itens) || 0, acr = Number(o.acrescimo_pct) || 0, des = Number(o.desconto) || 0, fr = Number(o.frete) || 0;
+    const ti = Number(o.total_itens) || 0, acr = Number(o.acrescimo) || 0, des = Number(o.desconto) || 0, fr = Number(o.frete) || 0;
     const q = v => { v = Number(v); return Number.isInteger(v) ? String(v) : v.toLocaleString('pt-BR'); };
     return {
       codigo: o.codigo, cliente_nome: c.nome || o.cliente_nome || 'CONSUMIDOR FINAL', cliente_doc: doc, cliente_end: end,
       cliente_fone: RCM.fone(c.celular) || RCM.fone(c.telefone) || RCM.fone(o.whatsapp),
       data: br(o.criado_em), validade: br(o.validade), validade_txt: validadeTxt(o),
       itens: itens.map(i => ({ qtd: q(i.quantidade), cod: String(i.produto), descricao: i.descricao, unit: RCM.moeda(i.preco), total: RCM.moeda(i.total) })),
-      total_itens: RCM.moeda(ti), acrescimo_pct: String(acr).replace('.', ','), acrescimo: RCM.moeda(Math.round(ti * acr) / 100),
+      total_itens: RCM.moeda(ti), acrescimo: RCM.moeda(acr),
       desconto: RCM.moeda(des), frete: RCM.moeda(fr), total_geral: RCM.moeda(o.total),
       cls_sub: (acr || des || fr) ? '' : 'vazio', cls_acr: acr ? '' : 'vazio', cls_desc: des ? '' : 'vazio', cls_frete: fr ? '' : 'vazio',
       pagamento_html: parcelas(o).html, entrega: 'Retirada em Goiânia', cls_entrega: o.tipo_obs === 'retirada' ? '' : 'vazio',

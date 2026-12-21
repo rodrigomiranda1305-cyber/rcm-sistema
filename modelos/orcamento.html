@@ -52,6 +52,7 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height:
 .itens .r { text-align: right; white-space: nowrap; width: 14%; }
 .tots { margin: 6px 0 0 auto; width: 44%; border-collapse: collapse; }
 .tots td { border: none; padding: 2px 6px; }
+.tots td:first-child { font-weight: 700; }  /* 21/12: como o quadro do Syndata (Total Bruto, Frete, Acréscimos, Descontos) */
 .tots td.r { text-align: right; white-space: nowrap; }
 .tots tr.total td { font-size: 12pt; font-weight: 700; padding-top: 5px; border-top: 1px solid #333; }
 .bloco { padding-top: 14px; }
@@ -111,11 +112,11 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height:
 </table>
 
 <table class="tots">
-  <tr class="{{cls_sub}}"><td>Itens</td><td class="r">{{total_itens}}</td></tr>
-  <tr class="{{cls_acr}}"><td>Acréscimo ({{acrescimo_pct}}%)</td><td class="r">{{acrescimo}}</td></tr>
-  <tr class="{{cls_desc}}"><td>Desconto</td><td class="r">- {{desconto}}</td></tr>
-  <tr class="{{cls_frete}}"><td>Frete</td><td class="r">{{frete}}</td></tr>
-  <tr class="total"><td>Total</td><td class="r">{{total_geral}}</td></tr>
+  <tr class="{{cls_sub}}"><td>Total Bruto:</td><td class="r">{{total_itens}}</td></tr>
+  <tr class="{{cls_sub}}"><td>Frete (+):</td><td class="r">{{frete}}</td></tr>
+  <tr class="{{cls_sub}}"><td>Acréscimos (+):</td><td class="r">{{acrescimo}}</td></tr>
+  <tr class="{{cls_sub}}"><td>Descontos (-):</td><td class="r">{{desconto}}</td></tr>
+  <tr class="total"><td>Total Líquido:</td><td class="r">{{total_geral}}</td></tr>
 </table>
 
 <div class="bloco">
