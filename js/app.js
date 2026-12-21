@@ -1884,8 +1884,17 @@ function renderizarAssistenciaTecnica() {
     return '';
   });
 
-  // DEVE COBRAR (21/12, Rodrigo): sempre no topo, entre elas a ordem não importa; recebida, volta para a ordem normal
-  ordens = [...ordens.filter(o => o.recebimento === 'deve_cobrar'), ...ordens.filter(o => o.recebimento !== 'deve_cobrar')];
+  // Ordem da lista (21/12, Rodrigo): só por grupo, a data não conta; dentro do grupo a ordem não importa.
+  // 1 Deve Cobrar · 2 Em Aberto concluída · 3 Em Aberto em andamento · 4 Recebido Parcial · 5 Recebido
+  const grupoOS = o => {
+    const r = o.recebimento || 'aberto';
+    if (r === 'deve_cobrar') return 1;
+    if (r === 'aberto') return o.status === 'concluido' ? 2 : 3;
+    if (r === 'parcial') return 4;
+    if (r === 'recebido') return 5;
+    return 3;
+  };
+  ordens = ordens.map((o, i) => [o, i]).sort((a, b) => (grupoOS(a[0]) - grupoOS(b[0])) || (a[1] - b[1])).map(x => x[0]);
 
   const tbody = document.getElementById('os-tbody');
   const empty = document.getElementById('os-empty');
