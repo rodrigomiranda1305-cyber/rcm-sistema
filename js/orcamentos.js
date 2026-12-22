@@ -134,7 +134,11 @@
     const cli = o.cliente ? await RCM.q(RCM.sb().from('clientes').select('*').eq('codigo', o.cliente).single()) : null;
     const prods = [...new Set(itens.map(i => i.produto))];
     const cores = prods.length ? await RCM.q(RCM.sb().from('produto_cores').select('id, produto, cor, padrao').in('produto', prods).eq('ativo', true).order('padrao', { ascending: false })) : [];
-    const precos = prods.length ? await RCM.q(RCM.sb().from('produtos').select('codigo, categoria, preco_varejo, preco_atacado, preco_distrib, preco_padrao').in('codigo', prods)) : [];
+    const precos = prods.length ? await RCM.q(RCM.sb().from('produtos').select('codigo, categoria, marca, preco_varejo, preco_atacado, preco_distrib, preco_padrao').in('codigo', prods)) : [];
+    // 22/12 (Rodrigo): a marca do item é a do Syndata (consulta syndata_produtos); produto que só existe aqui usa a da ficha.
+    const syn = prods.length ? await RCM.q(RCM.sb().from('syndata_produtos').select('codigo, marca').in('codigo', prods)) : [];
+    const mSyn = Object.fromEntries(syn.map(s => [s.codigo, s.marca])), mSis = Object.fromEntries(precos.map(p => [p.codigo, p.marca]));
+    itens.forEach(i => { i.marca = (mSyn[i.produto] || mSis[i.produto] || '').trim(); });
     const vendedores = (await RCM_FUNC.lista()).filter(f => f.vendedor && f.ativo);
     const fila = (await RCM.fila('orcamento_enviar', [numero]))[String(numero)];
     await transportadoras();
@@ -239,7 +243,7 @@
       return `<tr>
         <td style="width:80px"><input type="number" min="0.001" step="1" value="${Number(i.quantidade)}" style="width:70px" ${dis}
               onchange="RCM_ORC.item(${i.id}, {quantidade: Number(this.value)})"></td>
-        <td>${RCM.esc(i.descricao)} <small style="color:var(--text-light)">(${i.produto})</small>
+        <td>${RCM.esc(i.descricao)} <small style="color:var(--text-light)">(${i.produto}${i.marca ? ' · ' + RCM.esc(i.marca) : ''})</small>
           ${cs.length ? `<br><select ${dis} onchange="RCM_ORC.item(${i.id}, {cor: Number(this.value)})">${cs.map(c => `<option value="${c.id}" ${c.id === i.cor ? 'selected' : ''}>${RCM.esc(c.cor)}${c.padrao ? ' (padrão)' : ''}</option>`).join('')}</select>` : ''}
           ${i.aviso ? `<br><span class="badge badge-pendente">${RCM.esc(i.aviso)}</span>` : ''}</td>
         <td style="white-space:nowrap">
@@ -293,7 +297,10 @@
             ${[['padrao', 'padrão (entrega)'], ['retirada', 'retirada em Goiânia'], ['nenhuma', 'nenhuma'], ['livre', 'escrever']].map(([k, n]) =>
               `<label><input type="radio" name="orc-obs" ${o.tipo_obs === k ? 'checked' : ''} ${dis} onclick="RCM_ORC.campo('tipo_obs', '${k}')"> ${n}</label>`).join('')}
           </div>
-          <textarea rows="3" ${o.tipo_obs === 'livre' && !travado ? '' : 'readonly style="background:var(--bg-light,#f6f6f6)"'}
+          <!-- 22/12 (Rodrigo: "aumentar o campo de Observações, está ruim pra fazer manualmente"): 8 linhas no mínimo, cresce com o texto -->
+          <textarea rows="${linhasObs(o.observacao)}" style="width:100%;min-height:170px;resize:vertical;line-height:1.5;font-size:14px;padding:10px 12px;box-sizing:border-box;${o.tipo_obs === 'livre' && !travado ? '' : 'background:var(--bg-light,#f6f6f6)'}"
+            ${o.tipo_obs === 'livre' && !travado ? '' : 'readonly'}
+            oninput="this.style.height='auto';this.style.height=Math.max(170,this.scrollHeight+4)+'px'"
             onchange="RCM_ORC.campo('observacao', this.value || null)">${RCM.esc(o.observacao || '')}</textarea></div>
       </div>
 
@@ -469,6 +476,12 @@
     return dias > 1 ? `Orçamento válido por ${dias} dias, até ${ate}.` : `Orçamento válido até ${ate}.`;
   }
 
+  // Linhas do campo Observação: 8 no mínimo; texto maior abre já do tamanho dele (cerca de 90 letras por linha).
+  function linhasObs(txt) {
+    const n = String(txt || '').split('\n').reduce((s, l) => s + Math.max(1, Math.ceil(l.length / 90)), 0);
+    return Math.min(30, Math.max(8, n + 1));
+  }
+
   // ── PDF (o mesmo modelo do robô) ─────────────────────────────────────────────
   function dadosPdf({ o, itens, cli, vendedores }) {
     const c = cli || {};
@@ -483,7 +496,7 @@
       codigo: o.codigo, cliente_nome: c.nome || o.cliente_nome || 'CONSUMIDOR FINAL', cliente_doc: doc, cliente_end: end,
       cliente_fone: RCM.fone(c.celular) || RCM.fone(c.telefone) || RCM.fone(o.whatsapp),
       data: br(o.criado_em), validade: br(o.validade), validade_txt: validadeTxt(o),
-      itens: itens.map(i => ({ qtd: q(i.quantidade), cod: String(i.produto), descricao: i.descricao, unit: RCM.moeda(i.preco), total: RCM.moeda(i.total) })),
+      itens: itens.map(i => ({ qtd: q(i.quantidade), cod: String(i.produto), descricao: i.descricao, marca: i.marca || '', unit: RCM.moeda(i.preco), total: RCM.moeda(i.total) })),
       total_itens: RCM.moeda(ti), acrescimo: RCM.moeda(acr),
       desconto: RCM.moeda(des), frete: RCM.moeda(fr), total_geral: RCM.moeda(o.total),
       cls_sub: (acr || des || fr) ? '' : 'vazio', cls_acr: acr ? '' : 'vazio', cls_desc: des ? '' : 'vazio', cls_frete: fr ? '' : 'vazio',

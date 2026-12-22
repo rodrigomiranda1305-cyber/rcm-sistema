@@ -49,6 +49,7 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height:
 .itens td { border-bottom: 1px solid var(--linha); padding: 6px 6px; vertical-align: top; }
 .itens .q { text-align: center; width: 7%; }
 .itens .c { width: 9%; }
+.itens .m { width: 12%; font-size: 8.6pt; }   /* 22/12: Marca, no lugar do Syndata (logo depois da descrição) */
 .itens .r { text-align: right; white-space: nowrap; width: 14%; }
 .tots { margin: 6px 0 0 auto; width: 44%; border-collapse: collapse; }
 .tots td { border: none; padding: 2px 6px; }
@@ -105,9 +106,9 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height:
 </table>
 
 <table class="itens">
-  <tr><th class="q">Qtde</th><th class="c">Código</th><th>Descrição dos itens</th><th class="r">Vr Unit.</th><th class="r">Valor Total</th></tr>
+  <tr><th class="q">Qtde</th><th class="c">Código</th><th>Descrição dos itens</th><th class="m">Marca</th><th class="r">Vr Unit.</th><th class="r">Valor Total</th></tr>
   <!--ITEM-->
-  <tr><td class="q">{{qtd}}</td><td class="c">{{cod}}</td><td>{{descricao}}</td><td class="r">{{unit}}</td><td class="r">{{total}}</td></tr>
+  <tr><td class="q">{{qtd}}</td><td class="c">{{cod}}</td><td>{{descricao}}</td><td class="m">{{marca}}</td><td class="r">{{unit}}</td><td class="r">{{total}}</td></tr>
   <!--/ITEM-->
 </table>
 
