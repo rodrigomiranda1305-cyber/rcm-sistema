@@ -454,6 +454,7 @@
       if ('estoque' in reg) {
         if ((d.estoque ?? '') === (form.dataset.estoque || '')) delete reg.estoque;  // não mexeu no campo: não é contagem nova
         else if (reg.estoque != null && reg.estoque < 0) throw new Error('A quantidade contada não pode ser negativa.');
+        else if (reg.estoque != null && !Number.isInteger(reg.estoque)) throw new Error('A quantidade contada tem que ser um número inteiro.');
       }
       reg.codigo_syndata = reg.codigo_syndata ? Number(reg.codigo_syndata) : null;
       if (reg.unidade) reg.unidade = reg.unidade.toUpperCase();

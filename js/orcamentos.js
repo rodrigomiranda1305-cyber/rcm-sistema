@@ -241,8 +241,8 @@
       const cs = corDe[i.produto] || [];
       const tipos = p.categoria === 'servico' ? [] : [['atacado', 'atacado'], ['distrib', 'distribuidora']];
       return `<tr>
-        <td style="width:80px"><input type="number" min="0.001" step="1" value="${Number(i.quantidade)}" style="width:70px" ${dis}
-              onchange="RCM_ORC.item(${i.id}, {quantidade: Number(this.value)})"></td>
+        <td style="width:80px"><input type="number" min="1" step="1" value="${Number(i.quantidade)}" style="width:70px" ${dis}
+              onchange="RCM_ORC.item(${i.id}, {quantidade: lerQuantidade(this)})"></td>
         <td>${RCM.esc(i.descricao)} <small style="color:var(--text-light)">(${i.produto}${i.marca ? ' · ' + RCM.esc(i.marca) : ''})</small>
           ${cs.length ? `<br><select ${dis} onchange="RCM_ORC.item(${i.id}, {cor: Number(this.value)})">${cs.map(c => `<option value="${c.id}" ${c.id === i.cor ? 'selected' : ''}>${RCM.esc(c.cor)}${c.padrao ? ' (padrão)' : ''}</option>`).join('')}</select>` : ''}
           ${i.aviso ? `<br><span class="badge badge-pendente">${RCM.esc(i.aviso)}</span>` : ''}</td>

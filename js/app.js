@@ -1336,7 +1336,7 @@ function renderizarItensEdicao() {
       <td><input class="input-sm" value="${esc(it.codigo||'')}" onchange="atualizarItemEdicao(${idx},'codigo',this.value)" placeholder="Código"></td>
       <td><input class="input-sm input-desc" value="${esc(it.descricao||'')}" onchange="atualizarItemEdicao(${idx},'descricao',this.value)" placeholder="Descrição"></td>
       <td><input class="input-sm" value="${esc(it.marca||'')}" onchange="atualizarItemEdicao(${idx},'marca',this.value)" placeholder="Marca"></td>
-      <td><input class="input-sm input-num" type="number" step="0.01" value="${it.quantidade||0}" onchange="atualizarItemEdicao(${idx},'quantidade',parseFloat(this.value)||0);recalcularItemEdicao(${idx})"></td>
+      <td><input class="input-sm input-num" type="number" min="1" step="1" value="${it.quantidade||0}" onchange="atualizarItemEdicao(${idx},'quantidade',lerQuantidade(this));recalcularItemEdicao(${idx})"></td>
       <td><input class="input-sm input-un" value="${esc(it.unidade||'UN')}" onchange="atualizarItemEdicao(${idx},'unidade',this.value)"></td>
       <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorUnitario) || 0)}" onchange="atualizarItemEdicao(${idx},'valorUnitario',parseBR(this.value));recalcularItemEdicao(${idx})"></td>
       <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorTotal) || 0)}" onchange="mudarTotalItemEdicao(${idx},parseBR(this.value))"></td>
@@ -1618,7 +1618,7 @@ function renderizarItensFormulario() {
       <td><input class="input-sm" value="${esc(it.codigo||'')}" onchange="atualizarItem(${idx},'codigo',this.value)" placeholder="Código"></td>
       <td><input class="input-sm input-desc" value="${esc(it.descricao||'')}" onchange="atualizarItem(${idx},'descricao',this.value)" placeholder="Descrição"></td>
       <td><input class="input-sm" value="${esc(it.marca||'')}" onchange="atualizarItem(${idx},'marca',this.value)" placeholder="Marca"></td>
-      <td><input class="input-sm input-num" type="number" step="0.01" value="${it.quantidade||0}" onchange="atualizarItem(${idx},'quantidade',parseFloat(this.value)||0)"></td>
+      <td><input class="input-sm input-num" type="number" min="1" step="1" value="${it.quantidade||0}" onchange="atualizarItem(${idx},'quantidade',lerQuantidade(this))"></td>
       <td><input class="input-sm input-un" value="${esc(it.unidade||'UN')}" onchange="atualizarItem(${idx},'unidade',this.value)"></td>
       <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorUnitario) || 0)}" onchange="atualizarItem(${idx},'valorUnitario',parseBR(this.value));recalcularItem(${idx})"></td>
       <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorTotal) || 0)}" onchange="atualizarItem(${idx},'valorTotal',parseBR(this.value))"></td>
@@ -2307,7 +2307,7 @@ function renderizarItensEdicaoOS() {
       <td><input class="input-sm" value="${esc(it.codigo||'')}" onchange="atualizarItemEdicaoOS(${idx},'codigo',this.value)" placeholder="Código"></td>
       <td><input class="input-sm input-desc" value="${esc(it.descricao||'')}" onchange="atualizarItemEdicaoOS(${idx},'descricao',this.value)" placeholder="Descrição"></td>
       <td><input class="input-sm input-un" value="${esc(it.unidade||'UN')}" onchange="atualizarItemEdicaoOS(${idx},'unidade',this.value)"></td>
-      <td><input class="input-sm input-num" type="number" step="0.01" value="${it.quantidade||0}" onchange="atualizarItemEdicaoOS(${idx},'quantidade',parseFloat(this.value)||0)"></td>
+      <td><input class="input-sm input-num" type="number" min="1" step="1" value="${it.quantidade||0}" onchange="atualizarItemEdicaoOS(${idx},'quantidade',lerQuantidade(this))"></td>
       <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorUnitario) || 0)}" onchange="atualizarItemEdicaoOS(${idx},'valorUnitario',parseBR(this.value));recalcularItemEdicaoOS(${idx})"></td>
       <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorTotal) || 0)}" onchange="atualizarItemEdicaoOS(${idx},'valorTotal',parseBR(this.value));atualizarTotalEdicaoOS()"></td>
       <td><button class="btn-icon btn-danger-sm" onclick="removerItemEdicaoOS(${idx})" title="Remover">✕</button></td>
@@ -2471,7 +2471,7 @@ function renderizarItensFormularioOS() {
       <td><input class="input-sm" value="${esc(it.codigo||'')}" onchange="atualizarItemOS(${idx},'codigo',this.value)" placeholder="Código"></td>
       <td><input class="input-sm input-desc" value="${esc(it.descricao||'')}" onchange="atualizarItemOS(${idx},'descricao',this.value)" placeholder="Descrição"></td>
       <td><input class="input-sm input-un" value="${esc(it.unidade||'UN')}" onchange="atualizarItemOS(${idx},'unidade',this.value)"></td>
-      <td><input class="input-sm input-num" type="number" step="0.01" value="${it.quantidade||0}" onchange="atualizarItemOS(${idx},'quantidade',parseFloat(this.value)||0)"></td>
+      <td><input class="input-sm input-num" type="number" min="1" step="1" value="${it.quantidade||0}" onchange="atualizarItemOS(${idx},'quantidade',lerQuantidade(this))"></td>
       <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorUnitario) || 0)}" onchange="atualizarItemOS(${idx},'valorUnitario',parseBR(this.value));recalcularItemOS(${idx})"></td>
       <td><input class="input-sm input-num" value="${formatarMoedaInput(Number(it.valorTotal) || 0)}" onchange="atualizarItemOS(${idx},'valorTotal',parseBR(this.value))"></td>
       <td><button class="btn-icon btn-danger-sm" onclick="removerItemOS(${idx})" title="Remover">✕</button></td>
@@ -7877,6 +7877,16 @@ function limparFiltrosMaquinas() {
 }
 
 // ── Toast notifications ───────────────────────────────────
+// Quantidade de produto: só número inteiro, 1 no mínimo e sem máximo (Rodrigo, 23/12/2026). Fora disso avisa e fica a de antes.
+// Não bloquear a vírgula no teclado: "1,93" viraria 193.
+function lerQuantidade(campo) {
+  const n = Number(campo.value);
+  if (Number.isInteger(n) && n >= 1) { campo.defaultValue = String(n); return n; }
+  mostrarToast('A quantidade tem que ser um número inteiro, de 1 para cima.', 'error');
+  campo.value = campo.defaultValue;
+  return Number(campo.defaultValue) || 0;
+}
+
 function mostrarToast(msg, tipo = 'info') {
   const container = document.getElementById('toast-container');
   const toast = document.createElement('div');

@@ -236,7 +236,7 @@
     const t = el('os-itens');
     if (!t) return;
     t.innerHTML = r.itens.length ? r.itens.map((i, k) => `<tr>
-        <td style="width:80px"><input type="number" min="0.01" step="any" value="${Number(i.quantidade)}" style="width:70px" onchange="RCM_OS.item(${k}, 'quantidade', Number(this.value))"></td>
+        <td style="width:80px"><input type="number" min="1" step="1" value="${Number(i.quantidade)}" style="width:70px" onchange="RCM_OS.item(${k}, 'quantidade', lerQuantidade(this))"></td>
         <td><input value="${RCM.esc(i.descricao)}" style="width:100%;min-width:220px" onchange="RCM_OS.item(${k}, 'descricao', this.value)">${i.codigo ? `<br><small style="color:var(--text-light)">código ${RCM.esc(i.codigo)}</small>` : ''}</td>
         <td><input value="${Number(i.valorUnitario) ? br(i.valorUnitario) : ''}" placeholder="0,00" style="width:110px" inputmode="decimal" onchange="RCM_OS.item(${k}, 'valorUnitario', RCM.num(this.value) || 0)"></td>
         <td style="white-space:nowrap"><strong>${RCM.moeda(i.valorTotal)}</strong></td>
