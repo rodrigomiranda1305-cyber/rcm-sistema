@@ -1183,7 +1183,7 @@ function verDetalhes(id) {
       <div class="info-item"><span class="info-label">Entrada</span><span class="info-value">${celulaEntrada(p)}</span></div>
       <div class="info-item"><span class="info-label">Financeiro</span><span class="info-value">${p.pastaFinanceira ? '<span class="badge badge-entregue">Gerado</span>' : '<span class="badge badge-receb-aberto">Não gerado</span>'}</span></div>
       <div class="info-item"><span class="info-label">Status</span><span class="info-value">${badgeStatus(status)}${p.dataEntrega ? ` <small>(${formatarData(p.dataEntrega)})</small>` : ''}</span></div>
-      <div class="info-item"><span class="info-label">Nota Fiscal</span><span class="info-value">${nfEmitida ? `<span class="badge badge-nf">Emitida em ${formatarData(p.dataNF)}</span>` : '<span class="badge badge-pendente">Pendente</span>'}</span></div>
+      <div class="info-item"><span class="info-label">Nota Fiscal</span><span class="info-value">${nfEmitida ? `<span class="badge badge-nf">Emitida em ${formatarData(p.dataNF)}</span>` : '<span class="badge badge-pendente">Pendente</span>'}${RCM_NOTAS.numero(p)}</span></div>
     </div>
     ${RCM_PED.info(p)}
     <h3 style="margin:20px 0 10px">Itens do Pedido (${(p.itens||[]).length})</h3>
@@ -1196,6 +1196,7 @@ function verDetalhes(id) {
     ${status !== 'entregue'
       ? `<button class="btn-success" onclick="fecharModal();marcarEntregue('${p.id}')">&#10003; Marcar Entregue</button>`
       : ''}
+    ${RCM_NOTAS.botao(p)}
     ${!nfEmitida
       ? `<button class="btn-nf" onclick="fecharModal();marcarNF('${p.id}')">Marcar NF Emitida</button>`
       : ''}

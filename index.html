@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/efeitos.css">
   <link rel="stylesheet" href="css/fin_visao.css">
+  <link rel="stylesheet" href="css/notas.css">
   <link rel="stylesheet" href="css/entrar.css">
 </head>
 <body>
@@ -45,6 +46,7 @@
   <button class="nav-btn" data-page="clientes"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Clientes</span></button>
   <button class="nav-btn" data-page="orcamentos"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg><span>Orçamentos</span></button>
   <button class="nav-btn" data-page="pedidos"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg><span>Pedidos</span></button>
+  <button class="nav-btn" data-page="notas"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2v20l3-2 2 2 2-2 2 2 2-2 3 2V2l-3 2-2-2-2 2-2-2-2 2Z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg><span>Notas fiscais</span></button>
   <button class="nav-btn" data-page="produtos"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span>Produtos vendidos</span></button>
   <button class="nav-btn" data-page="comissoes"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg><span>Comissões</span></button>
   <div class="nav-group">Assistência</div>
@@ -1656,6 +1658,7 @@
   <div id="page-cad-fornecedores" class="page"></div>
   <div id="page-fin-visao" class="page"></div>
   <div id="page-orcamentos" class="page"></div>
+  <div id="page-notas" class="page"></div>
   <div id="page-os-editor" class="page"></div>
   <div id="page-funcionarios" class="page"></div>
   <div id="page-fila" class="page"></div>
@@ -2296,6 +2299,9 @@
 <script src="js/fornecedores_cad.js"></script>
 <script src="js/orcamentos.js"></script>
 <script src="js/pedidos.js"></script>
+<script src="js/nf_regra.js"></script>
+<script src="js/notas.js"></script>
+<script src="js/notas_entrada.js"></script>
 <script src="js/os.js"></script>
 <script src="js/funcionarios.js"></script>
 <script src="js/fin_visao.js"></script>

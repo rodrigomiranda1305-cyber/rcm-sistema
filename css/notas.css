@@ -1,0 +1,51 @@
+/* notas.css — aba Notas fiscais, emitir NF-e e dar entrada em compra (24/12/2026). Preto e branco, como o resto. */
+.nf-h3 { font-size: 15px; font-weight: 600; margin: 20px 0 8px; }
+.nf-obs { font-size: 13px; color: var(--text-light); margin: 8px 0; }
+.nf-num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nf-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.nf-peq { font-size: 13px !important; padding: 6px 12px !important; }
+.nf-check { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; margin: 10px 0; cursor: pointer; }
+.nf-check input { width: auto; }
+.nf-grade { margin-top: 12px; padding: 0; border: 0; box-shadow: none; }
+#page-notas .filters-bar { align-items: center; }
+#page-notas input[type=month] { border: 1px solid var(--border-dark); border-radius: var(--radius-sm); padding: 7px 10px; font: inherit; font-size: 13px; background: #fff; }
+
+.nf-aviso { border: 1px solid var(--border-dark); background: #f4f4f5; border-radius: var(--radius-sm); padding: 10px 14px; margin: 0 0 12px; font-size: 14px; line-height: 1.45; }
+.nf-aviso ul { margin: 6px 0 0; padding-left: 18px; }
+.nf-aviso.atencao { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.nf-aviso.ruim { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.nf-aviso.bom { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.nf-andamento { font-size: 16px; padding: 10px 0; }
+
+.nf-cliente { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; line-height: 1.5; }
+.nf-itens td { vertical-align: top; font-size: 14px; }
+.nf-itens small { color: var(--text-light); }
+.nf-itens input:not([type=checkbox]), .nf-itens select { font-size: 14px; padding: 7px 8px; border: 1px solid var(--border-dark); border-radius: 8px; background: #fff; }
+.nf-itens input:disabled, .nf-itens select:disabled { background: #f4f4f5; color: var(--text-muted); }
+.nf-fora td { color: var(--text-muted); }
+.nf-ncm { width: 100px; }
+.nf-origem { width: 190px; }
+.nf-itens .nf-alerta { color: #92400e; }
+.nf-mais { margin: 6px 0 12px; }
+.nf-mais summary { cursor: pointer; font-size: 14px; font-weight: 600; padding: 6px 0; }
+#modal-body .nf-linha select, #modal-body .nf-linha input[type=date] { font-size: 14px; padding: 9px 10px; border: 1px solid var(--border-dark); border-radius: 8px; background: #fff; max-width: 100%; }
+
+.nf-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 16px; }
+.nf-abas button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; font: inherit; font-size: 15px; color: var(--text-light); cursor: pointer; margin-bottom: -1px; }
+.nf-abas button.ativa { color: var(--text); font-weight: 600; border-bottom-color: #111; }
+.nf-arquivo { position: relative; overflow: hidden; cursor: pointer; }
+.nf-arquivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.nf-arquivo:focus-within, .nf-abas button:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+
+.ne-itens th, .ne-itens td { padding-left: 8px; padding-right: 8px; }
+.ne-itens th.nf-num { white-space: normal; }
+.ne-nosso { min-width: 180px; position: relative; }
+.ne-nosso input { width: 100%; }
+.ne-fator, .ne-cfop { width: 58px; text-align: right; }
+.ne-res button { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--border); border-top: 0; padding: 8px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.ne-res button:hover, .ne-res button:focus-visible { background: #f4f4f5; }
+
+@media (max-width: 640px) {
+  .nf-origem { width: 150px; }
+  .nf-linha .search-input { width: 100%; }
+}
