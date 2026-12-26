@@ -120,12 +120,16 @@
     return meuVendedor || null;
   }
 
-  async function novo() {
+  // cliente: código, quando vem da ficha do cliente (o orçamento já nasce com ele).
+  async function novo(cliente) {
     try {
-      const r = await RCM.q(RCM.sb().from('orcamentos').insert({ vendedor: await vendedorDoLogin() }).select('numero').single());
-      abrir(r.numero, true);
+      const r = await RCM.q(RCM.sb().from('orcamentos').insert({ vendedor: await vendedorDoLogin(), ...(cliente ? { cliente } : {}) }).select('numero').single());
+      if (cliente) verNumero(r.numero); else abrir(r.numero, true);
     } catch (e) { RCM.toast(e.message, 'error'); }
   }
+
+  // Abre um orçamento a partir de outra aba.
+  function verNumero(numero) { atual = Number(numero); navegarPara('orcamentos'); }
 
   // ── Editor ─────────────────────────────────────────────────────────────────
   async function carregar(numero) {
@@ -226,6 +230,7 @@
       ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
            <div style="flex:1"><strong>${RCM.esc(cli.nome)}</strong> <small>(${cli.codigo})</small><br>
            <small style="color:var(--text-light)">${RCM.esc(RCM.doc(cli.documento))} · ${RCM.esc(cli.cidade || '')}/${RCM.esc(cli.uf || '')}</small></div>
+           <button class="btn-secondary" onclick="RCM_FICHA.abrir(${cli.codigo})">ver ficha</button>
            ${travado ? '' : '<button class="btn-secondary" onclick="RCM_ORC.trocarCliente()">trocar</button>'}</div>`
       : `<div style="display:flex;gap:8px">
            <input id="orc-cli-busca" class="orc-in" style="flex:1" placeholder="Nome, código, cidade ou CNPJ (cliente novo: digite o CNPJ e aperte Consultar CNPJ)" autocomplete="off" ${dis}>
@@ -522,5 +527,5 @@
     return RCM.preencher(await RCM.modelo('orcamento'), dadosPdf(await carregar(atual)));
   }
 
-  window.RCM_ORC = { cnpj, html, lista, filtrar, novo, abrir, trocarCliente, escolherCliente, addItem, item, tirar, campo, situacao, gerarPedido, excluir, dataPg, pdf };
+  window.RCM_ORC = { cnpj, html, lista, filtrar, novo, verNumero, abrir, trocarCliente, escolherCliente, addItem, item, tirar, campo, situacao, gerarPedido, excluir, dataPg, pdf };
 })();

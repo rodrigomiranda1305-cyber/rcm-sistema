@@ -21,15 +21,18 @@
   // ── Editor ─────────────────────────────────────────────────────────────────
   function vazia() {
     return { id: null, numeroOS: null, dataAbertura: RCM.hoje(), cliente: null, cidade: '', descricaoServico: '', itens: [],
-             recebimentoEntrega: 0, tecnicos: [], pagamento: '', garantia: '' };
+             recebimentoEntrega: 0, tecnicos: [], pagamento: '', garantia: '', status: '' };
   }
 
   function temAlgo(o) { return !!(o && (o.cliente || o.descricaoServico || o.itens.length)); }
 
-  function nova() {
-    if (!r || r.id || !temAlgo(r)) { r = vazia(); cliTela = null; }
+  // cliente: código, quando vem da ficha do cliente. OS começada e não salva continua como estava.
+  function nova(cliente) {
+    const segue = r && !r.id && temAlgo(r);
+    if (!segue) { r = vazia(); cliTela = null; }
     else RCM.toast('Continuando a OS que ainda não foi salva.', 'info');
     navegarPara('os-editor');
+    if (cliente && !segue) escolherCliente(cliente);
   }
 
   async function abrir(id) {
@@ -58,12 +61,14 @@
         ${r.id ? '' : '<small class="form-note">o número sai ao salvar</small>'}
         <span id="os-total" style="margin-left:auto;font-size:22px;font-weight:800"></span>
       </div>
+      ${!r.id ? `<div class="ct-seg" role="group" aria-label="O cliente já aprovou?">${[['em_andamento', 'O cliente já aprovou'], ['orcamento', 'É orçamento']].map(([v, t]) =>
+        `<button type="button" id="os-sit-${v}" aria-pressed="${(r.status || 'em_andamento') === v}" onclick="RCM_OS.situacao('${v}')">${t}</button>`).join('')}</div>` : ''}
       ${sec(1, 'Cliente')}<div id="os-cli"></div>
       ${sec(2, 'Serviço')}
       <div class="form-grid">
-        <div class="form-group" style="grid-column:1/-1"><label>O que foi pedido / o que foi feito</label>
+        <div class="form-group" style="grid-column:1/-1"><label>O que foi pedido ou o que foi feito</label>
           <textarea class="orc-in" rows="3" placeholder="Ex.: troca do motor do elevador 4 ton e nivelamento" oninput="RCM_OS.campo('descricaoServico', this.value)">${RCM.esc(r.descricaoServico)}</textarea></div>
-        <div class="form-group" style="grid-column:1/-1"><label>Técnico(s) * (a comissão sai daqui)</label><div id="os-tecs" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
+        <div class="form-group" style="grid-column:1/-1"><label id="os-tecs-t">${textoTecnico()}</label><div id="os-tecs" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
         <div class="form-group"><label>Data de abertura</label><input type="date" value="${RCM.esc(r.dataAbertura)}" onchange="RCM_OS.campo('dataAbertura', this.value)"></div>
         <div class="form-group"><label>Cidade do serviço</label><input id="os-cidade" value="${RCM.esc(r.cidade)}" placeholder="GOIANIA - GO" oninput="RCM_OS.campo('cidade', this.value)"></div>
       </div>
@@ -91,6 +96,15 @@
   }
 
   function campo(nome, valor) { r[nome] = valor; }
+
+  // Orçamento: o cliente ainda não aprovou. Não soma no "a receber" e a comissão só entra quando ele aprovar (js/assistencia.js).
+  const noOrcamento = o => o.status === 'orcamento';
+  const textoTecnico = () => noOrcamento(r) ? 'Técnico(s), se já souber' : 'Técnico(s) * (a comissão sai daqui)';
+  function situacao(v) {
+    r.status = v;
+    for (const s of ['em_andamento', 'orcamento']) el('os-sit-' + s).setAttribute('aria-pressed', s === v);
+    el('os-tecs-t').textContent = textoTecnico();
+  }
 
   async function desenharTecnicos() {
     const alvo = el('os-tecs');
@@ -261,7 +275,7 @@
     const falta = !(r.cliente && r.cliente.nome) ? 'Escolha o cliente.'
       : !r.dataAbertura ? 'Ponha a data de abertura.'
       : !(r.descricaoServico.trim() || r.itens.length) ? 'Escreva o serviço ou ponha um item.'
-      : !r.tecnicos.length ? 'Escolha o técnico (ou RCM, se não for de ninguém).' : null;
+      : !r.tecnicos.length && !noOrcamento(r) ? 'Escolha o técnico (ou RCM, se não for de ninguém).' : null;
     if (falta) return RCM.toast(falta, 'error');
     salvando = true;
     const b = el('os-salvar');
@@ -281,7 +295,7 @@
         descricaoServico: campos.descricaoServico.trim(), itens: copia(campos.itens), valorTotal: soma(campos.itens),
         recebimentoEntrega: Number(campos.recebimentoEntrega) || 0, tecnicos: [...campos.tecnicos],
         pagamento: campos.pagamento.trim(), garantia: campos.garantia.trim(),
-        status: noBanco.status || 'em_andamento', recebimento: noBanco.recebimento || 'aberto',
+        status: noBanco.status || campos.status || 'em_andamento', recebimento: noBanco.recebimento || 'aberto',
         dataConclusao: noBanco.dataConclusao || null, dataRecebimento: noBanco.dataRecebimento || null,
         dataCriacao: noBanco.dataCriacao || new Date().toISOString(),
       };
@@ -307,7 +321,7 @@
     const itens = (o.itens || []).map(i => ({ qtd: q(i.quantidade), cod: i.codigo || '', descricao: String(i.descricao || '').replace(/^-\s*/, ''),
       unit: RCM.moeda(i.valorUnitario), total: RCM.moeda(i.valorTotal) }));
     return {
-      numero: o.numeroOS || '', cls_valor: semValores ? 'semvalor' : '', cls_itens: itens.length ? '' : 'vazio', itens,
+      titulo: noOrcamento(o) ? 'ORÇAMENTO DE SERVIÇO' : 'ORDEM DE SERVIÇO', numero: o.numeroOS || '', cls_valor: semValores ? 'semvalor' : '', cls_itens: itens.length ? '' : 'vazio', itens,
       cliente_nome: (o.cliente || {}).nome || c.nome || '', cliente_doc: docTxt, cliente_end: RCM.endereco(c) || o.cidade || '',
       cliente_fone: RCM.fone(c.celular) || RCM.fone(c.telefone), data: RCM.dataBr(o.dataAbertura), conclusao: RCM.dataBr(o.dataConclusao) || '___/___/______',
       tecnicos: (o.tecnicos || []).join(', '), descricao: o.descricaoServico || '', total_geral: RCM.moeda(o.valorTotal),
@@ -335,16 +349,6 @@
 
   // ── NFS-e ──────────────────────────────────────────────────────────────────
   // Passo 1: preencher. Passo 2: conferir como vai sair. Só o "Emitir a nota agora" do passo 2 pede ao robô.
-  const VER_NOTA = 'https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=';
-
-  function seloNota(o) {  // linha na janela de detalhes da OS (app.js)
-    const n = o.nfse;
-    if (!n || !(n.numero || n.situacao === 'emitindo')) return '';
-    const v = n.numero
-      ? `nº ${RCM.esc(n.numero)} · ${RCM.moeda(n.valor)}${/^\d{50}$/.test(n.chave || '') ? ` · <a href="${VER_NOTA}${n.chave}" target="_blank" rel="noopener">ver</a>` : ''}`
-      : 'robô emitindo...';
-    return `<div class="info-item"><span class="info-label">NFS-e</span><span class="info-value">${v}</span></div>`;
-  }
 
   function textoServico(o) {  // sugestão do "o que foi feito": itens e descrição da OS, numa linha
     const itens = (o.itens || []).map(i => String(i.descricao || '').replace(/^-\s*/, '').replace(/\.\s*$/, '')).filter(Boolean);
@@ -508,5 +512,5 @@
 
   RCM_PAGINAS['os-editor'] = pagina;
   window.RCM_OS = { nova, abrir, limpar, campo, tecnico, escolherCliente, trocarCliente, cnpj, addItem, item, tirar, salvar, html, pdf,
-                    seloNota, nota, nfCampo, nfVenc, nfCompletar, nfConferir, nfVoltar: formNota, nfEmitir };
+                    situacao, nota, nfCampo, nfVenc, nfCompletar, nfConferir, nfVoltar: formNota, nfEmitir };
 })();

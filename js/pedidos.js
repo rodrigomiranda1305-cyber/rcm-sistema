@@ -2,6 +2,8 @@
 // A lista, a entrega, a NF e a baixa continuam no app.js: o pedido daqui tem o mesmo formato dos antigos, com
 // origem 'sistema'. Aqui ficam: gerar (rpc orcamento_vira_pedido), PDF, levar ao Syndata (fila pedido_para_syndata,
 // robô pedido_fila.py) e informar o número de lá à mão (rpc pedido_no_syndata). As regras estão no bloco5.sql.
+// Desde 25/12 (plano 5.4) a OS que nasceu aqui (2001 em diante) vai ao Syndata pela mesma janela e pelo mesmo robô, como pedido de
+// venda: fila os_para_syndata e rpc os_no_syndata (ajustes_2512_os.sql). alvo(id) diz se o id é de um pedido ou de uma OS.
 (function () {
   const el = id => document.getElementById(id);
   const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
@@ -9,8 +11,8 @@
   const FORMAS = { pix: 'PIX', boleto: 'Boleto', credito: 'Cartão de crédito ou link', debito: 'Cartão de débito', dinheiro: 'Dinheiro', permuta: 'Permuta' };
   const CODIGO = { pix: 3, permuta: 4, dinheiro: 5, debito: 7, credito: 8 };  // códigos do Syndata; boleto em N vezes = 11 + N
   const LIMITE_MS = 25 * 60 * 1000;
-  // O robô que leva o pedido ao Syndata fica para o bloco dos robôs (Rodrigo, 16/12 22h30). Para ligar: true aqui,
-  // publicar, e criar o arquivo ~\Lembretes\pedido_fila.ligada (sem ele a fila não pega o pedido).
+  // O robô que leva o pedido e a OS ao Syndata fica desligado até o 1º de verdade, com o Rodrigo olhando (ele, 16/12 22h30).
+  // Para ligar: true aqui, publicar, e criar o arquivo ~\Lembretes\pedido_fila.ligada (sem ele a fila não pega nada).
   const ROBO_LIGADO = false;
   const filaDe = {};         // id do pedido -> última linha da fila
   let lendoFila = null, filaEm = 0;
@@ -18,6 +20,14 @@
 
   const daqui = p => !!p && p.origem === 'sistema';
   const noSyndata = p => (p.syndata || {}).numero;
+  const PEDIDO = { tabela: 'pedidos', colecao: 'pedidos', tipo: 'pedido_para_syndata', rpc: 'pedido_no_syndata', chave: 'pedido_id',
+                   ver: 'verDetalhes', voltar: 'Voltar ao pedido', artigo: 'o' };
+  const OS = { os: true, tabela: 'ordens_servico', colecao: 'ordensServico', tipo: 'os_para_syndata', rpc: 'os_no_syndata', chave: 'os_id',
+               ver: 'verDetalhesOS', voltar: 'Voltar à OS', artigo: 'a' };
+  const ler = id => Storage.getPedido(id) || Storage.getOrdemServico(id);
+  const alvo = id => Storage.getPedido(id) ? PEDIDO : OS;
+  const nomeDe = p => p.numeroOS ? `OS ${p.numeroOS}` : p.numeroPedido;
+  const abrirDetalhes = id => alvo(id).os ? verDetalhesOS(id) : verDetalhes(id);
   const orc = n => `O-${String(n).padStart(4, '0')}`;
 
   // ── Selo na lista (ao lado do número) ──────────────────────────────────────
@@ -27,27 +37,42 @@
     return `<br><span class="ped-selo" data-ped="${p.id}">${textoSelo(p)}</span>`;
   }
 
+  // OS pronta, a cobrar ou recebida, com valor e sem o pedido de lá: sem ele não se gera o financeiro.
+  const semAprovar = o => ['orcamento', 'cancelado'].includes(o.status);   // OS que o cliente ainda não aprovou não vai ao Syndata
+  const osFalta = o => Number(o.valorTotal) > 0 && !semAprovar(o) && (o.status === 'concluido' || ['deve_cobrar', 'recebido'].includes(o.recebimento));
+
   function textoSelo(p) {
-    if (!noSyndata(p)) return RCM.seloFila(filaDe[p.id]);
-    return `<small style="color:var(--text-light)">${RCM.esc(p.numeroSistema)}</small>`
+    if (!noSyndata(p)) {
+      const l = filaDe[p.id];
+      if (!p.numeroOS || (l && ['pendente', 'fazendo', 'erro', 'manual'].includes(l.situacao))) return RCM.seloFila(l);
+      return osFalta(p) ? '<span class="badge badge-pendente" title="Ainda não tem pedido no Syndata: sem ele não há financeiro lá">falta no Syndata</span>' : '';
+    }
+    return `<small style="color:var(--text-light)">${p.numeroOS ? 'Syndata ' + RCM.esc(noSyndata(p)) : RCM.esc(p.numeroSistema)}</small>`
       + (p.syndata.mudouDepois ? ' <span class="badge badge-pendente" title="Alterado aqui depois de gravado no Syndata">diferente do Syndata</span>' : '');
+  }
+
+  async function buscarFila(lista) {  // a última linha da fila de quem ainda não foi
+    const faltam = lista.filter(p => daqui(p) && !noSyndata(p));
+    for (const a of [PEDIDO, OS]) {
+      const ids = faltam.filter(p => !!p.numeroOS === !!a.os).map(p => p.id);
+      if (ids.length) Object.assign(filaDe, await RCM.fila(a.tipo, ids));
+    }
   }
 
   function lerFila(ms = 200) {
     if (lendoFila) return;
     lendoFila = setTimeout(async () => {
       try {
-        const faltam = Storage.getPedidos().filter(p => daqui(p) && !noSyndata(p)).map(p => p.id);
-        Object.assign(filaDe, await RCM.fila('pedido_para_syndata', faltam));
+        await buscarFila([...Storage.getPedidos(), ...Storage.getOrdensServico()]);
       } catch (e) { /* sem internet: o selo fica como estava */ }
       filaEm = Date.now();
       lendoFila = null;
       document.querySelectorAll('.ped-selo').forEach(s => {
-        const p = Storage.getPedido(s.dataset.ped);
+        const p = ler(s.dataset.ped);
         if (p) s.innerHTML = textoSelo(p);
       });
       const andando = Object.values(filaDe).some(l => ['pendente', 'fazendo'].includes(l.situacao));
-      if (andando && el('page-pedidos').classList.contains('active')) lerFila(15000);
+      if (andando && document.querySelector('#page-pedidos.active, #page-assistencia-tecnica.active, #page-os.active')) lerFila(15000);
     }, ms);
   }
 
@@ -90,10 +115,17 @@
     verDetalhes(id);
   }
 
+  // Na tela da OS (js/assistencia.js): só para a que nasceu aqui; a 15xx já é de lá.
+  function infoOS(o) {
+    if (!daqui(o) || semAprovar(o) || !(Number(o.valorTotal) > 0)) return '';
+    return `<div class="info-item"><span class="info-label">Syndata</span><span class="info-value"><span id="ped-synd">${textoSyndata(o, filaDe[o.id])}</span></span></div>`;
+  }
+
   function textoSyndata(p, l) {
     const s = p.syndata || {};
+    if (p.numeroOS && !s.numero && !(l && l.situacao !== 'cancelado')) return osFalta(p) ? '<span class="badge badge-pendente">falta levar</span>' : 'ainda não foi';
     if (s.numero) {
-      return `nº <strong>${RCM.esc(s.numero)}</strong> · ${RCM.dataHora(s.quando)}${s.aMao ? ' (informado à mão)' : ''}`
+      return `${p.numeroOS ? 'pedido ' : ''}nº <strong>${RCM.esc(s.numero)}</strong> · ${RCM.dataHora(s.quando)}${s.aMao ? ' (informado à mão)' : ''}`
         + (s.mudouDepois ? '<br><span class="badge badge-pendente">alterado aqui depois: acerte lá também</span>' : '')
         + `<br><small><a href="#" onclick="RCM_PED.informar('${p.id}');return false">${s.mudouDepois ? 'já acertei lá' : 'corrigir o número'}</a></small>`;
     }
@@ -103,20 +135,25 @@
 
   function botoes(p) {
     if (!daqui(p)) return '';
-    return `<button class="btn-secondary" onclick="RCM_PED.pdf('${p.id}')">Ver PDF / imprimir</button>`
-      + (noSyndata(p) ? '' : ROBO_LIGADO ? `<button class="btn-primary" onclick="RCM_PED.levar('${p.id}')">Levar ao Syndata</button>`
-        : `<button class="btn-primary" onclick="RCM_PED.informar('${p.id}')">Informar nº do Syndata</button>`);
+    return `<button class="btn-secondary" onclick="RCM_PED.pdf('${p.id}')">Ver PDF / imprimir</button>` + botaoSyndata(p);
+  }
+
+  function botaoSyndata(p) {
+    if (!daqui(p) || noSyndata(p) || (p.numeroOS && semAprovar(p)) || !(Number(p.valorTotal) > 0)) return '';
+    return ROBO_LIGADO ? `<button class="btn-primary" onclick="RCM_PED.levar('${p.id}')">Levar ao Syndata</button>`
+      : `<button class="${alvo(p.id) === OS ? 'btn-secondary' : 'btn-primary'}" onclick="RCM_PED.informar('${p.id}')">Informar nº do Syndata</button>`;   // na OS o botão do dia a dia é o da etapa
   }
 
   async function aoAbrir(p) {  // a janela abre na hora; a situação do robô chega logo depois
     if (!daqui(p) || noSyndata(p)) return;
-    try { Object.assign(filaDe, await RCM.fila('pedido_para_syndata', [p.id])); } catch (e) { return; }
+    try { await buscarFila([p]); } catch (e) { return; }
     const s = el('ped-synd');
-    if (s && el('modal-overlay').style.display !== 'none') s.innerHTML = textoSyndata(p, filaDe[p.id]);
+    if (s && (p.numeroOS || el('modal-overlay').style.display !== 'none')) s.innerHTML = textoSyndata(p, filaDe[p.id]);
   }
 
   function avisoExcluir(p) {
     if (!daqui(p)) return '';
+    if (p.numeroOS) return noSyndata(p) ? `ELA CONTINUA GRAVADA NO SYNDATA (pedido nº ${noSyndata(p)}): cancele lá também.\n` : '';
     return noSyndata(p)
       ? `ELE CONTINUA GRAVADO NO SYNDATA (nº ${noSyndata(p)}): cancele lá também.\nO orçamento ${orc(p.orcamento)} fica cancelado.\n`
       : `O orçamento ${orc(p.orcamento)} volta para aprovado.\n`;
@@ -153,17 +190,17 @@
     b.disabled = true; b.textContent = 'Gerando...';
     try {
       const id = await RCM.q(RCM.sb().rpc('orcamento_vira_pedido', { num, receber_na_entrega: receber || 0, montagem: el('gp-montagem').value || null }));
-      await reler(id);
+      await reler(id, PEDIDO);
       RCM.toast(`Pedido ${Storage.getPedido(id).numeroPedido} gerado.`, 'success');
       navegarPara('pedidos');
       verDetalhes(id);
     } catch (e) { RCM.toast(e.message, 'error'); b.disabled = false; b.textContent = 'Gerar pedido'; }
   }
 
-  async function reler(id) {  // traz do banco para a memória sem esperar o aviso automático
-    const r = await RCM.q(RCM.sb().from('pedidos').select('id, dados').eq('id', id).single());
-    Storage._aplicar('pedidos', r.id, r.dados);
-    return Storage.getPedido(id);
+  async function reler(id, a = alvo(id)) {  // traz do banco para a memória sem esperar o aviso automático
+    const r = await RCM.q(RCM.sb().from(a.tabela).select('id, dados').eq('id', id).single());
+    Storage._aplicar(a.colecao, r.id, r.dados);
+    return ler(id);
   }
 
   function verOrcamento(num) { fecharModal(); navegarPara('orcamentos'); RCM_ORC.abrir(num); }
@@ -202,11 +239,11 @@
     abrirModal('Levar ao Syndata', '<p class="form-note">Abrindo...</p>', '<button class="btn-secondary" onclick="fecharModal()">Fechar</button>');
     try {
       const p = await reler(id);
-      if (noSyndata(p)) return verDetalhes(id);
-      const ult = (await RCM.q(RCM.sb().from('fila').select('id, situacao, resultado').eq('tipo', 'pedido_para_syndata').eq('ref', id)
+      if (noSyndata(p)) return abrirDetalhes(id);
+      const ult = (await RCM.q(RCM.sb().from('fila').select('id, situacao, resultado').eq('tipo', alvo(id).tipo).eq('ref', id)
         .order('id', { ascending: false }).limit(1)))[0];
       if (ult && ['pendente', 'fazendo'].includes(ult.situacao)) return acompanhar(id, ult.id, ult.situacao);
-      const cod = Number(p.cliente.codigo) || null;
+      const cod = Number((p.cliente || {}).codigo) || null;
       const cli = cod ? await RCM.q(RCM.sb().from('clientes').select('nome, documento, codigo_syndata').eq('codigo', cod).maybeSingle()) : null;
       lv = { id, p, cli, ult, linhas: formasDoTexto(p.pagamento, r2(p.valorTotal)) };
       formLevar();
@@ -216,12 +253,14 @@
   function resto() { return r2(r2(lv.p.valorTotal) - lv.linhas.slice(0, -1).reduce((s, l) => s + (Number(l.valor) || 0), 0)); }
 
   function formLevar() {
-    const { p, cli, ult, linhas } = lv;
+    const { p, cli, ult, linhas, id } = lv;
+    const a = alvo(id), semValor = a.os ? (p.itens || []).filter(i => !r2(i.valorTotal)) : [];
     const caixa = (cor, fundo, t) => `<div style="border-left:4px solid ${cor};background:${fundo};padding:10px 12px;margin-bottom:12px">${t}</div>`;
     const avisos = [];
     if (ult && ['erro', 'manual'].includes(ult.situacao)) avisos.push(caixa('#d97706', '#fff8e6', `<strong>Da última vez não foi:</strong> ${RCM.esc(ult.resultado || '')}`));
     if (cli && !cli.codigo_syndata) avisos.push(caixa('#d97706', '#fff8e6', 'Este cliente ainda não está no Syndata. O robô cadastra o cliente primeiro e depois leva o pedido.'));
-    if (!p.vendedor) avisos.push(caixa('#dc2626', '#fef2f2', 'O pedido está sem vendedor, e o Syndata exige um. Exclua o pedido, ponha o vendedor no orçamento e gere de novo.'));
+    if (semValor.length) avisos.push(caixa('#d97706', '#fff8e6', `Sem valor, não vai: ${semValor.map(i => RCM.esc(i.descricao)).join(', ')}. (O Syndata não aceita item zerado.)`));
+    if (!a.os && !p.vendedor) avisos.push(caixa('#dc2626', '#fef2f2', 'O pedido está sem vendedor, e o Syndata exige um. Exclua o pedido, ponha o vendedor no orçamento e gere de novo.'));
     const linha = (l, i) => {
       const ultima = i === linhas.length - 1;
       return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
@@ -234,21 +273,21 @@
         ${linhas.length > 1 ? `<button class="btn-danger-sm" onclick="RCM_PED.tirarForma(${i})" title="Tirar">&#10005;</button>` : ''}</div>`;
     };
     const ajuste = [['acréscimo', p.acrescimo], ['desconto', p.desconto], ['frete', p.frete]].filter(([, v]) => Number(v)).map(([n, v]) => `${n} ${RCM.moeda(v)}`).join(' · ');
-    abrirModal(`Levar o ${p.numeroPedido} ao Syndata`, `${avisos.join('')}
+    abrirModal(`Levar ${a.artigo} ${nomeDe(p)} ao Syndata`, `${avisos.join('')}
       <div class="modal-info-grid">
         <div class="info-item"><span class="info-label">Cliente</span><span class="info-value">${RCM.esc(p.cliente.nome)}</span></div>
-        <div class="info-item"><span class="info-label">Vendedor</span><span class="info-value">${RCM.esc(p.vendedor || '-')}</span></div>
+        <div class="info-item"><span class="info-label">Vendedor</span><span class="info-value">${RCM.esc(a.os ? 'Rodrigo' : p.vendedor || '-')}</span></div>
         <div class="info-item"><span class="info-label">Total</span><span class="info-value valor-destaque">${RCM.moeda(p.valorTotal)}</span></div>
       </div>
-      <p style="margin:10px 0">${juntar(p.itens).map(i => `${qtd(i.quantidade)} × ${RCM.esc(i.descricao)} · ${RCM.moeda(i.valorTotal)}`).join('<br>')}${ajuste ? `<br><small>${ajuste}</small>` : ''}</p>
+      <p style="margin:10px 0">${juntar((p.itens || []).filter(i => !semValor.includes(i))).map(i => `${qtd(i.quantidade)} × ${RCM.esc(i.descricao)} · ${RCM.moeda(i.valorTotal)}`).join('<br>')}${ajuste ? `<br><small>${ajuste}</small>` : ''}</p>
       <h3 style="margin:16px 0 8px">Como o cliente paga</h3>
-      ${p.pagamento ? `<p class="form-note">No pedido: ${RCM.esc(p.pagamento)}</p>` : ''}
+      ${p.pagamento ? `<p class="form-note">${a.os ? 'Na OS' : 'No pedido'}: ${RCM.esc(p.pagamento)}</p>` : ''}
       ${linhas.map(linha).join('')}
       <button class="btn-secondary" onclick="RCM_PED.maisForma()">&#43; outra forma</button>
-      <p class="form-note" style="margin-top:14px">O robô monta o pedido lá, confere se o total dá ${RCM.moeda(p.valorTotal)} e só então grava. Não gera financeiro, boleto nem nota.
+      <p class="form-note" style="margin-top:14px">${a.os ? 'Lá ela entra como pedido de venda, com o nº da OS na observação. ' : ''}O robô monta o pedido lá, confere se o total dá ${RCM.moeda(p.valorTotal)} e só então grava. Não gera financeiro, boleto nem nota.
         <br>Já está no Syndata? <a href="#" onclick="RCM_PED.informar('${p.id}');return false">Informar o número de lá</a></p>`,
-      `<button class="btn-secondary" onclick="verDetalhes('${p.id}')">Voltar ao pedido</button>
-       ${p.vendedor ? '<button id="lv-ok" class="btn-success" onclick="RCM_PED.confirmarLevar()">Levar ao Syndata</button>' : ''}`);
+      `<button class="btn-secondary" onclick="${a.ver}('${p.id}')">${a.voltar}</button>
+       ${a.os || p.vendedor ? '<button id="lv-ok" class="btn-success" onclick="RCM_PED.confirmarLevar()">Levar ao Syndata</button>' : ''}`);
   }
 
   function forma(i, campo, valor) {
@@ -270,8 +309,8 @@
     const b = el('lv-ok');
     b.disabled = true; b.textContent = 'Pedindo...';
     try {
-      const f = await RCM.q(RCM.sb().from('fila').insert({ tipo: 'pedido_para_syndata', ref: id,
-        dados: { formas, total: r2(p.valorTotal), nome: p.cliente.nome, pedido: p.numeroSistema } }).select('id').single());
+      const f = await RCM.q(RCM.sb().from('fila').insert({ tipo: alvo(id).tipo, ref: id,
+        dados: { formas, total: r2(p.valorTotal), nome: p.cliente.nome, pedido: p.numeroSistema || nomeDe(p) } }).select('id').single());
       acompanhar(id, f.id, 'pendente');
     } catch (e) {
       if (/fila_uma_aberta|duplicate/.test(e.message)) return levar(id);  // alguém pediu no mesmo instante: mostra o andamento
@@ -282,28 +321,28 @@
 
   async function acompanhar(id, filaId, situacao) {
     const minha = lv = { id, filaId };
-    const p = Storage.getPedido(id);
-    const rodape = sit => `<button class="btn-secondary" onclick="verDetalhes('${id}')">Voltar ao pedido</button>`
+    const p = ler(id), a = alvo(id);
+    const rodape = sit => `<button class="btn-secondary" onclick="${a.ver}('${id}')">${a.voltar}</button>`
       + (sit === 'pendente' ? `<button class="btn-danger" onclick="RCM_PED.cancelar('${id}', ${filaId})">Cancelar o envio</button>` : '');
-    abrirModal(`Levar o ${p.numeroPedido} ao Syndata`, '<div id="lv-andamento" style="font-size:16px;padding:10px 0">Pedido feito. Esperando o robô...</div><p class="form-note">Pode fechar: o robô continua. O resultado fica no pedido e na aba Robôs.</p>', rodape(situacao));
+    abrirModal(`Levar ${a.artigo} ${nomeDe(p)} ao Syndata`, `<div id="lv-andamento" style="font-size:16px;padding:10px 0">Pedido feito. Esperando o robô...</div><p class="form-note">Pode fechar: o robô continua. O resultado fica ${a.os ? 'na OS' : 'no pedido'} e na aba Robôs.</p>`, rodape(situacao));
     let antes = situacao;
     for (const t0 = Date.now(); Date.now() - t0 < LIMITE_MS;) {
       await new Promise(ok => setTimeout(ok, 4000));
-      const a = el('lv-andamento');
-      if (!a || lv !== minha || el('modal-overlay').style.display === 'none') return;
+      const linha = el('lv-andamento');
+      if (!linha || lv !== minha || el('modal-overlay').style.display === 'none') return;
       let l;
       try { l = await RCM.q(RCM.sb().from('fila').select('situacao, resultado').eq('id', filaId).single()); } catch (e) { continue; }
       filaDe[id] = l;
       if (l.situacao !== antes) { el('modal-footer').innerHTML = rodape(l.situacao); antes = l.situacao; }
-      if (l.situacao === 'fazendo') a.textContent = l.resultado || 'O robô está montando o pedido no Syndata (uns 5 minutos)...';
+      if (l.situacao === 'fazendo') linha.textContent = l.resultado || 'O robô está montando o pedido no Syndata (uns 5 minutos)...';
       else if (l.situacao === 'pendente') {
-        if (l.resultado) a.textContent = l.resultado;
-        else if (Date.now() - t0 > 90 * 1000) a.textContent = 'O robô ainda não pegou o pedido. O PC da RCM está ligado e com internet?';
+        if (l.resultado) linha.textContent = l.resultado;
+        else if (Date.now() - t0 > 90 * 1000) linha.textContent = 'O robô ainda não começou. O computador do Rodrigo está ligado e com internet?';
       } else if (l.situacao === 'feito') {
         await reler(id);
-        a.innerHTML = `<strong style="color:#15803d">${RCM.esc(l.resultado || 'Gravado no Syndata.')}</strong>`;
+        linha.innerHTML = `<strong style="color:#15803d">${RCM.esc(l.resultado || 'Gravado no Syndata.')}</strong>`;
         return;
-      } else if (l.situacao === 'cancelado') return verDetalhes(id);
+      } else if (l.situacao === 'cancelado') return abrirDetalhes(id);
       else return levar(id);  // erro ou à mão: volta ao formulário com o motivo em cima
     }
   }
@@ -314,20 +353,23 @@
       if (!r.length) { RCM.toast('O robô já começou: não dá mais para cancelar.', 'warning'); return levar(id); }
       RCM.toast('Envio cancelado.', 'info');
     } catch (e) { RCM.toast(e.message, 'error'); }
-    await aoAbrir(Storage.getPedido(id));
-    verDetalhes(id);
+    await aoAbrir(ler(id));
+    abrirDetalhes(id);
   }
 
   async function informar(id) {  // gravado lá à mão; de novo: corrige o número, ou tira o "diferente do Syndata"
-    const ja = noSyndata(Storage.getPedido(id) || {});
-    const v = prompt(ja ? 'Número do pedido no Syndata. Está certo? Só confirme. Está errado? Corrija:' : 'Número do pedido no Syndata (só o número):', ja || '');
+    const p = ler(id);
+    if (!p) return RCM.toast('Não está mais na lista. Aperte F5.', 'error');
+    const a = alvo(id), ja = noSyndata(p);
+    const v = prompt(ja ? 'Número do pedido no Syndata. Está certo? Só confirme. Está errado? Corrija:'
+      : `Número do PEDIDO no Syndata${a.os ? ' (o do pedido de lá, não o da OS)' : ''}. Só o número:`, ja || '');
     if (v === null) return;
     if (!/^\s*\d{4,6}\s*$/.test(v)) return RCM.toast('Digite só o número do pedido, como 5993.', 'error');
     try {
-      await RCM.q(RCM.sb().rpc('pedido_no_syndata', { pedido_id: id, numero_syndata: Number(v) }));
+      await RCM.q(RCM.sb().rpc(a.rpc, { [a.chave]: id, numero_syndata: Number(v) }));
       await reler(id);
       RCM.toast('Número do Syndata gravado.', 'success');
-      verDetalhes(id);
+      abrirDetalhes(id);
     } catch (e) { RCM.toast(e.message, 'error'); }
   }
 
@@ -382,6 +424,6 @@
     } catch (e) { janela.close(); RCM.toast(e.message, 'error'); }
   }
 
-  window.RCM_PED = { selo, info, botoes, aoAbrir, avisoExcluir, acertarConta, gerar, confirmarGerar, ver, verOrcamento, novo, levar, forma, maisForma,
+  window.RCM_PED = { selo, info, infoOS, botoes, botaoSyndata, aoAbrir, avisoExcluir, acertarConta, gerar, confirmarGerar, ver, verOrcamento, novo, levar, forma, maisForma,
                      tirarForma, confirmarLevar, cancelar, informar, html, pdf, formasDoTexto, juntar, dataPg };
 })();

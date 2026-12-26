@@ -167,7 +167,7 @@
       <datalist id="ctl-forn"></datalist>
       <h3 class="ctl-secao">Preços</h3>
       <div class="form-grid">
-        ${c('Custo (R$)', 'custo', num(p.custo), 'inputmode="decimal"')}
+        ${RCM_ACESSO.ve('produtos') && !RCM_ACESSO.semCusto('produtos') ? c('Custo (R$)', 'custo', num(p.custo), 'inputmode="decimal"') : ''}
         ${c('Preço atacado (R$)', 'preco_atacado', num(p.preco_atacado), 'inputmode="decimal"')}
         ${c('Preço distribuidora (R$)', 'preco_distrib', num(p.preco_distrib), 'inputmode="decimal"')}
       </div>

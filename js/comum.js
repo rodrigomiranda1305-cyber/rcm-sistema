@@ -11,7 +11,7 @@ const RCM = {
   // Chama o banco e devolve os dados; erro vira exceção com a mensagem do banco.
   async q(promessa) {
     const { data, error } = await promessa;
-    if (error) throw new Error(error.message || String(error));
+    if (error) throw RCM_ERROS.banco(error);
     return data;
   },
   esc(t) {

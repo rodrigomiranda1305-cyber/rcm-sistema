@@ -1,0 +1,121 @@
+/* contas.css — Financeiro › Contas (25/12/2026). Preto e branco como o resto; vermelho só para atrasado. */
+.ct-r { color: #b91c1c !important; }
+.ct-barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ct-seg { display: inline-flex; background: #ececef; border-radius: 12px; padding: 4px; }
+.ct-seg button { border: 0; background: none; padding: 9px 26px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; color: #52525b; cursor: pointer; }
+.ct-seg button[aria-pressed="true"] { background: #fff; color: #111; box-shadow: 0 1px 3px rgba(0,0,0,.13); }
+.ct-seg-cheio { display: flex; margin-bottom: 18px; }
+.ct-seg-cheio button { flex: 1; }
+.ct-bancos { display: flex; gap: 8px; flex-wrap: wrap; }
+.ct-pilula, .ct-bt, .ct-op, .ct-chips-op button { border: 1px solid var(--border-dark); background: #fff; color: #111; border-radius: 10px; padding: 7px 13px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ct-pilula:hover, .ct-bt:hover, .ct-op:hover, .ct-chips-op button:hover { background: #f4f4f5; }
+.ct-pilula[aria-pressed="true"], .ct-op[aria-pressed="true"], .ct-chips-op button[aria-pressed="true"] { background: #111; border-color: #111; color: #fff; }
+#page-contas button:focus-visible, .ct-form button:focus-visible, #ct-dinheiro button:focus-visible, .ct-linha:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+
+.ct-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0; }
+.ct-num { display: flex; flex-direction: column; gap: 1px; text-align: left; background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; font: inherit; color: #111; cursor: pointer; }
+.ct-num:disabled { cursor: default; }
+.ct-num:disabled strong { color: #a1a1aa; }
+.ct-num:not(:disabled):hover { border-color: #a1a1aa; }
+.ct-num[aria-pressed="true"] { border-color: #111; box-shadow: inset 0 0 0 1px #111; }
+.ct-num small { font-size: 13px; color: var(--text-light); }
+.ct-num strong { font-size: 22px; letter-spacing: -.4px; }
+.ct-num-r { background: #fef2f2; border-color: #fecaca; }
+.ct-num-r strong { color: #b91c1c; }
+
+.ct-h3 { font-size: 14px; font-weight: 700; margin: 20px 0 8px; }
+.ct-h4 { font-size: 13px; font-weight: 600; margin: 14px 0 6px; color: var(--text-light); }
+.ct-lst { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.ct-linha { display: grid; grid-template-columns: minmax(0, 1fr) 128px 176px 120px 92px; align-items: center; gap: 14px; padding: 13px 18px; border-top: 1px solid #f0f0f2; cursor: pointer; font-size: 14px; }
+.ct-linha:first-child { border-top: 0; }
+.ct-linha:hover { background: #fafafa; }
+.ct-quem strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-quem small, .ct-banco, .ct-dia { font-size: 13px; color: #6b6b74; }
+.ct-valor { text-align: right; white-space: nowrap; }
+.ct-valor small { display: block; font-size: 12px; color: #6b6b74; }
+.ct-linha > .ct-bt { justify-self: stretch; }
+.ct-linha > .ct-tag { justify-self: center; }
+.ct-lk { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: #3f3f46; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #b6b6bd; cursor: pointer; text-align: left; }
+.ct-lk:hover { color: #111; text-decoration-color: #111; }
+.ct-tag { font-size: 12px; font-weight: 600; border-radius: 99px; padding: 2px 10px; background: #ececef; color: #3f3f46; white-space: nowrap; }
+.ct-tag-g { background: #dcfce7; color: #166534; }
+.ct-mais { margin: 20px 0 10px; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: #52525b; cursor: pointer; padding: 6px 0; }
+.ct-mais:hover { color: #111; }
+.ct-vazio { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 40px 20px; text-align: center; }
+.ct-vazio p { margin: 6px 0 16px; color: var(--text-light); }
+
+/* Janelas: lançar, recebi/paguei, conta aberta */
+.ct-form { max-width: 720px; margin: 0 auto; }
+.ct-dois { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.ct-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border-radius: 12px; }
+.ct-op { padding: 11px 8px; font-size: 14px; white-space: normal; }
+.ct-campo { margin-bottom: 18px; position: relative; min-width: 0; }
+.ct-campo > label, .ct-rotulo { display: block; font-size: 14px; font-weight: 600; margin-bottom: 7px; }
+.ct-in { width: 100%; box-sizing: border-box; border: 1px solid var(--border-dark); border-radius: 10px; padding: 11px 14px; font: inherit; font-size: 15px; background: #fff; color: #111; min-height: 46px; }
+.ct-in:focus { outline: none; border-color: #111; box-shadow: 0 0 0 3px rgba(0,0,0,.08); }
+.ct-in-valor { font-size: 24px; font-weight: 700; padding: 6px 14px; }
+.ct-ruim { border-color: #dc2626 !important; box-shadow: 0 0 0 3px rgba(220,38,38,.14) !important; }
+.ct-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; font-size: 13px; color: var(--text-light); }
+.ct-chips:empty { display: none; }
+.ct-chips button { border: 0; background: #ececef; color: #3f3f46; border-radius: 99px; padding: 4px 11px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ct-chips button:hover { background: #e0e0e4; }
+.ct-chips button[aria-pressed="true"] { background: #111; color: #fff; }
+.ct-chips-op { margin-top: 0; }
+.ct-chips-op button { border: 1px solid var(--border-dark); background: #fff; border-radius: 10px; padding: 8px 13px; font-size: 13.5px; color: #111; }
+.ct-opc { border-top: 1px solid #f0f0f2; margin: 4px 0 16px; padding-top: 14px; font-size: 13px; color: #6b6b74; }
+.ct-dica { font-size: 13px; color: #6b6b74; margin: 6px 0 0; min-height: 0; }
+.ct-dica:empty { display: none; }
+.ct-aviso { background: #fef3c7; color: #78350f; border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.5; margin-bottom: 16px; }
+.ct-res { display: grid; }
+.ct-res:not(:empty) { border: 1px solid var(--border); border-radius: 10px; margin-top: 6px; overflow: hidden; }
+.ct-res button { border: 0; border-top: 1px solid #f0f0f2; background: #fff; text-align: left; padding: 9px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+.ct-res button:first-child { border-top: 0; }
+.ct-res button:hover, .ct-res button:focus-visible { background: #f4f4f5; }
+.ct-res small { color: #6b6b74; font-size: 12.5px; }
+.ct-res button strong + small { display: inline; }
+.ct-res p { margin: 0; padding: 10px 14px; font-size: 13px; color: #6b6b74; }
+.ct-ligada { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fafafa; }
+.ct-parcelas { display: grid; gap: 8px; margin-top: 10px; }
+.ct-parcelas label { display: grid; grid-template-columns: 34px 1fr 180px; align-items: center; gap: 10px; font-size: 14px; }
+.ct-parcelas .ct-in { min-height: 40px; padding: 7px 12px; font-size: 14px; }
+.ct-resumo { margin: 0 0 16px; font-size: 16px; }
+.ct-resumo small { font-size: 13px; color: #6b6b74; }
+.ct-marca { display: flex; gap: 9px; align-items: center; font-size: 14px; margin: 0 0 14px; cursor: pointer; }
+.ct-marca input { width: 18px; height: 18px; accent-color: #111; }
+.ct-erro { margin-right: auto; align-self: center; color: #b91c1c; font-size: 13.5px; font-weight: 600; }
+.ct-baixa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, auto) 110px 74px; gap: 12px; align-items: center; padding: 11px 16px; border-top: 1px solid #f0f0f2; font-size: 14px; }
+.ct-baixa:first-child { border-top: 0; }
+.ct-baixa small { color: #6b6b74; font-size: 13px; }
+.ct-baixa strong { text-align: right; white-space: nowrap; }
+.ct-baixa > :last-child { justify-self: end; }
+.ct-baixa-falta { background: #fafafa; }
+.ct-synd .ct-baixa { grid-template-columns: minmax(0, 1fr) minmax(90px, auto) 110px; }   /* só para ver: não tem o botão do fim */
+.ct-synd .ct-baixa > span:last-child { display: none; }
+
+/* O dinheiro dentro da OS e do pedido */
+.ct-topo { display: flex; align-items: center; gap: 12px; margin: 20px 0 10px; flex-wrap: wrap; }
+.ct-topo h3 { margin: 0 auto 0 0; }
+.ct-pe { display: flex; justify-content: space-between; gap: 12px; padding: 11px 16px; border-top: 1px solid #f0f0f2; background: #fafafa; font-size: 13px; color: #6b6b74; }
+.ct-pe strong { color: #111; font-size: 14px; white-space: nowrap; }
+.ct-lst + .ct-lst { margin-top: 10px; }
+
+@media (max-width: 760px) {
+  .ct-barra .ct-seg { display: flex; width: 100%; }
+  .ct-barra .ct-seg button { flex: 1; }
+  .ct-nums { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ct-num { padding: 11px 14px; }
+  .ct-num strong { font-size: 18px; }
+  .ct-linha { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 13px 14px; }
+  .ct-linha .ct-quem { grid-column: 1; }
+  .ct-linha .ct-valor { grid-column: 2; grid-row: 1; }
+  .ct-linha .ct-dia { grid-column: 1; }
+  .ct-linha .ct-banco { grid-column: 1; }
+  .ct-linha > .ct-bt, .ct-linha > .ct-tag { grid-column: 2; grid-row: 2 / span 2; align-self: center; }
+  .ct-linha > .ct-bt { padding: 10px 16px; }
+  .ct-dois { grid-template-columns: 1fr; }
+  .ct-tres { grid-template-columns: 1fr; gap: 8px; }
+  .ct-parcelas label { grid-template-columns: 28px 1fr 150px; }
+  .ct-baixa, .ct-synd .ct-baixa { grid-template-columns: minmax(0, 1fr) auto; }
+  .ct-baixa small { grid-column: 1; grid-row: 2; }
+  .ct-baixa > :last-child { grid-column: 2; grid-row: 2; }
+}

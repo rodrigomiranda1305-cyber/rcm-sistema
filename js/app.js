@@ -102,14 +102,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (_pedidosCarregados && _estoqueCarregado && _tarefasCarregado && _crmCarregado && _locacoesCarregado && _osCarregado && !_inicializado) {
       _inicializado = true;
       document.getElementById('loading-overlay').style.display = 'none';
-      Storage.migrarItens();           // corrige campos legados no Firestore (fire-and-forget)
-      Storage.migrarItensPorUnidade(); // expande itens com quantidade > 1 em linhas individuais
+      if (RCM_ACESSO.pode('mudar', 'pedidos')) {
+        Storage.migrarItens();           // corrige campos legados no Firestore (fire-and-forget)
+        Storage.migrarItensPorUnidade(); // expande itens com quantidade > 1 em linhas individuais
+      }
     }
 
     popularSelectMeses();
     switch (paginaAtual) {
       case 'dashboard':    renderizarDashboard();     break;
       case 'pedidos':      renderizarPedidos();       break;
+      case 'os':           RCM_ASSIST.atualizar();    break;
       case 'assistencia-tecnica': renderizarAssistenciaTecnica(); break;
       case 'produtos':     renderizarProdutos();      break;
       case 'resumo':       renderizarResumo();        break;
@@ -309,9 +312,7 @@ function renderizarDashboard() {
 
   const ordensOS = Storage.getOrdensServico();
   const osAndamento = ordensOS.filter(o => (o.status || 'em_andamento') === 'em_andamento').length;
-  const osAReceber = ordensOS
-    .filter(o => o.recebimento !== 'recebido')
-    .reduce((s, o) => s + (Number(o.valorTotal) || 0), 0);
+  const osAReceber = ordensOS.reduce((s, o) => s + faltaReceberOS(o), 0);
   setText('dash-os-andamento', osAndamento);
   setText('dash-os-a-receber', `A receber: ${formatarMoeda(osAReceber)}`);
 
@@ -1175,7 +1176,7 @@ function verDetalhes(id) {
     <div class="modal-info-grid">
       <div class="info-item"><span class="info-label">Nº Pedido</span><span class="info-value">#${RCM.esc(p.numeroPedido || '—')}</span></div>
       <div class="info-item"><span class="info-label">Data</span><span class="info-value">${formatarData(p.data)}</span></div>
-      <div class="info-item"><span class="info-label">Cliente</span><span class="info-value">${RCM.esc(p.cliente?.nome || '—')}</span></div>
+      <div class="info-item"><span class="info-label">Cliente</span><span class="info-value"><button class="fc-link" title="Abrir a ficha do cliente" onclick="RCM_FICHA.doPedido('${p.id}')">${RCM.esc(p.cliente?.nome || '—')}</button></span></div>
       <div class="info-item"><span class="info-label">Cód. Cliente</span><span class="info-value">${RCM.esc(p.cliente?.codigo || '—')}</span></div>
       ${p.cliente?.cnpj ? `<div class="info-item"><span class="info-label">CNPJ</span><span class="info-value">${RCM.esc(p.cliente.cnpj)}</span></div>` : ''}
       <div class="info-item"><span class="info-label">Recebimento na Entrega</span><span class="info-value">${formatarRecebimento(p.recebimentoEntrega)}</span></div>
@@ -1186,6 +1187,7 @@ function verDetalhes(id) {
       <div class="info-item"><span class="info-label">Nota Fiscal</span><span class="info-value">${nfEmitida ? `<span class="badge badge-nf">Emitida em ${formatarData(p.dataNF)}</span>` : '<span class="badge badge-pendente">Pendente</span>'}${RCM_NOTAS.numero(p)}</span></div>
     </div>
     ${RCM_PED.info(p)}
+    ${RCM_CONTAS.bloco()}
     <h3 style="margin:20px 0 10px">Itens do Pedido (${(p.itens||[]).length})</h3>
     ${itensHTML}`;
 
@@ -1204,6 +1206,7 @@ function verDetalhes(id) {
 
   abrirModal(`Pedido #${p.numeroPedido || id}`, corpo, rodape);
   RCM_PED.aoAbrir(p);
+  RCM_CONTAS.encher(p, () => verDetalhes(p.id));
 }
 
 function abrirModal(titulo, corpo, rodape) {
@@ -1799,7 +1802,15 @@ function preencherManualmente() {
 // ═══════════════════════════════════════════════════════════
 const TECNICOS_OS_LISTA = ['Leonardo', 'Luiz', 'Cássio', 'Osmildo', 'Marco', 'Rodrigo', 'RCM'];
 
+// O que falta receber da OS: orçamento e "não aprovou" não contam, e o que já entrou (aba Contas) é descontado.
+function faltaReceberOS(o) {
+  if (o.recebimento === 'recebido' || ['orcamento', 'cancelado'].includes(o.status)) return 0;
+  return Math.max(0, (Number(o.valorTotal) || 0) - (Number((o.contas || {}).recebido) || 0));
+}
+
 function badgeStatusOS(status) {
+  if (status === 'orcamento') return '<span class="badge badge-pendente">Orçamento</span>';
+  if (status === 'cancelado') return '<span class="badge">Não aprovou</span>';
   return status === 'concluido'
     ? '<span class="badge badge-os-concluido">Concluído</span>'
     : '<span class="badge badge-os-andamento">Em Andamento</span>';
@@ -1861,8 +1872,8 @@ function renderizarAssistenciaTecnica() {
 
   let ordens = Storage.getOrdensServico();
 
-  // OS 100% finalizadas (concluída + recebida) ficam na tabela separada
-  ordens = ordens.filter(o => !(o.status === 'concluido' && o.recebimento === 'recebido'));
+  // OS 100% finalizadas (concluída + recebida) e as que o cliente não aprovou ficam na tabela separada
+  ordens = ordens.filter(o => o.status !== 'cancelado' && !(o.status === 'concluido' && o.recebimento === 'recebido'));
 
   if (mesSel)  ordens = ordens.filter(o => obterMesAno(o.dataAbertura) === mesSel);
   if (statusS) ordens = ordens.filter(o => (o.status || 'em_andamento') === statusS);
@@ -1911,7 +1922,7 @@ function renderizarAssistenciaTecnica() {
       empty.style.display = 'none';
       tbody.innerHTML = ordens.map(o => `
         <tr${o.recebimento === 'deve_cobrar' ? ' class="row-deve-cobrar" title="DEVE COBRAR: o cliente já deve pagar"' : ''}>
-          <td data-label="Nº OS"><strong>#${o.numeroOS || '—'}</strong></td>
+          <td data-label="Nº OS"><strong>#${o.numeroOS || '—'}</strong>${RCM_PED.selo(o)}</td>
           <td data-label="Data">${formatarData(o.dataAbertura)}</td>
           <td data-label="Cliente">
             <div class="cliente-cell" onclick="verDetalhesOS('${o.id}')" style="cursor:pointer" title="Ver detalhes da OS">
@@ -1923,7 +1934,7 @@ function renderizarAssistenciaTecnica() {
           <td data-label="Valor Total"><strong>${formatarMoeda(o.valorTotal)}</strong></td>
           <td data-label="Receb. Entrega">${formatarRecebimento(o.recebimentoEntrega)}</td>
           <td data-label="Status">${badgeStatusOS(o.status)}</td>
-          <td data-label="Recebimento">${badgeRecebimentoOS(o.recebimento)}</td>
+          <td data-label="Recebimento">${o.status === 'orcamento' ? '' : badgeRecebimentoOS(o.recebimento)}</td>
           <td class="acoes">
             <button class="btn-icon btn-info" title="Ver detalhes" onclick="verDetalhesOS('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></button>
             <button class="btn-icon btn-info" title="Ver PDF / imprimir" onclick="RCM_OS.pdf('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button>
@@ -1935,6 +1946,7 @@ function renderizarAssistenciaTecnica() {
 
   renderizarOSFinalizadas();
   renderizarResumoOS();
+  RCM_ASSIST.desenhar();   // quadro, garantias e notas (js/assistencia.js)
 }
 
 function renderizarOSFinalizadas() {
@@ -1942,7 +1954,7 @@ function renderizarOSFinalizadas() {
   const buscaS = document.getElementById('filter-os-busca')?.value?.toLowerCase() || '';
 
   let ordens = Storage.getOrdensServico();
-  ordens = ordens.filter(o => o.status === 'concluido' && o.recebimento === 'recebido');
+  ordens = ordens.filter(o => o.status === 'cancelado' || (o.status === 'concluido' && o.recebimento === 'recebido'));
 
   if (mesSel) ordens = ordens.filter(o => obterMesAno(o.dataAbertura) === mesSel);
   if (buscaS) ordens = ordens.filter(o =>
@@ -1979,7 +1991,7 @@ function renderizarOSFinalizadas() {
 
   tbody.innerHTML = ordens.map(o => `
     <tr>
-      <td data-label="Nº OS"><strong>#${o.numeroOS || '—'}</strong></td>
+      <td data-label="Nº OS"><strong>#${o.numeroOS || '—'}</strong>${RCM_PED.selo(o)}</td>
       <td data-label="Data">${formatarData(o.dataAbertura)}</td>
       <td data-label="Cliente">
         <div class="cliente-cell" onclick="verDetalhesOS('${o.id}')" style="cursor:pointer" title="Ver detalhes da OS">
@@ -1990,11 +2002,11 @@ function renderizarOSFinalizadas() {
       <td data-label="Cidade">${RCM.esc(o.cidade || '—')}</td>
       <td data-label="Valor Total"><strong>${formatarMoeda(o.valorTotal)}</strong></td>
       <td data-label="Status">${badgeStatusOS(o.status)}</td>
-      <td data-label="Recebimento">${badgeRecebimentoOS(o.recebimento)}</td>
+      <td data-label="Recebimento">${o.status === 'cancelado' ? '' : badgeRecebimentoOS(o.recebimento)}</td>
       <td class="acoes">
         <button class="btn-icon btn-info" title="Ver detalhes" onclick="verDetalhesOS('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button class="btn-icon btn-info" title="Ver PDF / imprimir" onclick="RCM_OS.pdf('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></button>
-        <button class="btn-icon btn-reabrir" title="Reabrir OS" onclick="reabrirOS('${o.id}')">&#8635; Reabrir</button>
+        <button class="btn-icon btn-reabrir" title="Reabrir OS" onclick="RCM_ASSIST.passar('${o.id}', 'servico')">&#8635; Reabrir</button>
         <button class="btn-icon btn-danger" title="Excluir OS" onclick="deletarOS('${o.id}')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
       </td>
     </tr>`).join('');
@@ -2006,8 +2018,7 @@ function renderizarResumoOS() {
   const mesAtual = `${String(agora.getMonth() + 1).padStart(2, '0')}/${agora.getFullYear()}`;
 
   const emAndamento  = ordens.filter(o => (o.status || 'em_andamento') === 'em_andamento');
-  const aReceber     = ordens.filter(o => ['aberto', 'deve_cobrar'].includes(o.recebimento || 'aberto'))
-                              .reduce((s, o) => s + (Number(o.valorTotal) || 0), 0);
+  const aReceber     = ordens.reduce((s, o) => s + faltaReceberOS(o), 0);
   const concluidasMes = ordens.filter(o => o.status === 'concluido' && obterMesAno(o.dataAbertura) === mesAtual);
 
   setText('os-res-andamento', emAndamento.length);
@@ -2015,164 +2026,21 @@ function renderizarResumoOS() {
   setText('os-res-concluidas-mes', concluidasMes.length);
 }
 
-// ── Modal de detalhes da OS ──────────────────────────────
-
-function verDetalhesOS(id) {
-  const o = Storage.getOrdemServico(id);
-  if (!o) return;
-
-  const itensHTML = (o.itens || []).length > 0
-    ? `<table class="data-table itens-modal">
-        <thead><tr>
-          <th>Código</th><th>Descrição</th><th>UN</th><th>Qtde</th><th>Vr Unit</th><th>Total</th>
-        </tr></thead>
-        <tbody>
-          ${o.itens.map(it => `
-            <tr>
-              <td>${RCM.esc(it.codigo || '—')}</td>
-              <td>${RCM.esc(it.descricao || '—')}</td>
-              <td>${RCM.esc(it.unidade || 'UN')}</td>
-              <td>${it.quantidade}</td>
-              <td>${formatarMoeda(it.valorUnitario)}</td>
-              <td><strong>${formatarMoeda(it.valorTotal)}</strong></td>
-            </tr>`).join('')}
-        </tbody>
-      </table>`
-    : '<p class="empty-state">Nenhum item registrado.</p>';
-
-  const corpo = `
-    <div class="modal-info-grid">
-      <div class="info-item"><span class="info-label">Nº OS</span><span class="info-value">#${o.numeroOS || '—'}</span></div>
-      <div class="info-item"><span class="info-label">Data de Abertura</span><span class="info-value">${formatarData(o.dataAbertura)}</span></div>
-      <div class="info-item"><span class="info-label">Cliente</span><span class="info-value">${RCM.esc(o.cliente?.nome || '—')}</span></div>
-      <div class="info-item"><span class="info-label">Cód. Cliente</span><span class="info-value">${o.cliente?.codigo || '—'}</span></div>
-      ${o.cliente?.cnpj ? `<div class="info-item"><span class="info-label">CNPJ</span><span class="info-value">${o.cliente.cnpj}</span></div>` : ''}
-      <div class="info-item"><span class="info-label">Cidade</span><span class="info-value">${RCM.esc(o.cidade || '—')}</span></div>
-      <div class="info-item"><span class="info-label">Técnicos</span><span class="info-value">${RCM.esc((o.tecnicos || []).join(', ') || '—')}</span></div>
-      <div class="info-item"><span class="info-label">Recebimento na Entrega</span><span class="info-value">${formatarRecebimento(o.recebimentoEntrega)}</span></div>
-      <div class="info-item"><span class="info-label">Valor Total</span><span class="info-value valor-destaque">${formatarMoeda(o.valorTotal)}</span></div>
-      <div class="info-item"><span class="info-label">Status</span><span class="info-value">${badgeStatusOS(o.status)}</span></div>
-      <div class="info-item"><span class="info-label">Recebimento</span><span class="info-value">${badgeRecebimentoOS(o.recebimento)}</span></div>
-      ${[['Pagamento', o.pagamento], ['Garantia', o.garantia]].filter(([, v]) => v).map(([k, v]) => `<div class="info-item"><span class="info-label">${k}</span><span class="info-value">${RCM.esc(v)}</span></div>`).join('')}
-      ${window.RCM_OS ? RCM_OS.seloNota(o) : ''}
-    </div>
-    <h3 style="margin:20px 0 10px">Serviço(s) Solicitado(s) / Descrição</h3>
-    <p>${esc(o.descricaoServico || '') || '—'}</p>
-    <h3 style="margin:20px 0 10px">Itens da OS (${(o.itens || []).length})</h3>
-    ${itensHTML}`;
-
-  const rodape = `
-    <button class="btn-secondary" onclick="fecharModal()">Fechar</button>
-    <button class="btn-secondary" onclick="RCM_OS.pdf('${o.id}')">Ver PDF / imprimir</button>
-    <button class="btn-edit" onclick="${o.origem === 'sistema' ? 'RCM_OS.abrir' : 'habilitarEdicaoOS'}('${o.id}')">Editar OS</button>
-    ${o.nfse && o.nfse.numero ? '' : `<button class="btn-secondary" onclick="RCM_OS.nota('${o.id}')">Emitir NFS-e</button>`}
-    ${o.status !== 'concluido'
-      ? `<button class="btn-success" onclick="fecharModal();marcarConcluidoOS('${o.id}')">&#10003; Concluído</button>`
-      : `<button class="btn-warning" onclick="fecharModal();desfazerConcluidoOS('${o.id}')">&#8635; Desfazer Concluído</button>`}
-    ${o.recebimento === 'deve_cobrar'
-      ? `<button class="btn-secondary" onclick="fecharModal();marcarDeveCobrarOS('${o.id}', false)">Tirar Deve Cobrar</button>`
-      : o.recebimento !== 'recebido'
-        ? `<button class="btn-danger" onclick="fecharModal();marcarDeveCobrarOS('${o.id}', true)">&#9888; Deve Cobrar</button>`
-        : ''}
-    ${o.recebimento !== 'recebido'
-      ? `<button class="btn-nf" onclick="fecharModal();marcarRecebidoOS('${o.id}')">Recebido</button>`
-      : `<button class="btn-warning" onclick="fecharModal();desfazerRecebidoOS('${o.id}')">&#8635; Desfazer Recebido</button>`}
-    <button class="btn-danger" onclick="deletarOS('${o.id}')">Excluir</button>`;
-
-  abrirModal(`OS #${o.numeroOS || id}`, corpo, rodape);
-}
-
-// ── Ações de status / recebimento ────────────────────────
-
-async function marcarConcluidoOS(id) {
-  if (!confirmar('Confirma marcar esta OS como CONCLUÍDA?')) return;
-  const o = Storage.getOrdemServico(id);
-  if (!o) return;
-  o.status = 'concluido';
-  o.dataConclusao = RCM.hoje();
-  try {
-    await Storage.saveOrdemServico(o);
-    mostrarToast('OS marcada como Concluída!', 'success');
-    renderizarAssistenciaTecnica();
-  } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
-}
-
-async function desfazerConcluidoOS(id) {
-  if (!confirmar('Voltar esta OS para "Em Andamento"?')) return;
-  const o = Storage.getOrdemServico(id);
-  if (!o) return;
-  o.status = 'em_andamento';
-  o.dataConclusao = null;
-  try {
-    await Storage.saveOrdemServico(o);
-    mostrarToast('OS voltou para Em Andamento.', 'info');
-    renderizarAssistenciaTecnica();
-  } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
-}
-
-async function marcarRecebidoOS(id) {
-  if (!confirmar('Confirma marcar o Recebimento desta OS como RECEBIDO?')) return;
-  const o = Storage.getOrdemServico(id);
-  if (!o) return;
-  o.recebimento = 'recebido';
-  o.dataRecebimento = RCM.hoje();
-  try {
-    await Storage.saveOrdemServico(o);
-    mostrarToast('Recebimento marcado como Recebido!', 'success');
-    renderizarAssistenciaTecnica();
-  } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
-}
-
-// DEVE COBRAR: o cliente já deve pagar (combinado vencido ou atrasado). Linha vermelha no topo da lista até receber.
-async function marcarDeveCobrarOS(id, ligar) {
-  const o = Storage.getOrdemServico(id);
-  if (!o) return;
-  o.recebimento = ligar ? 'deve_cobrar' : 'aberto';
-  try {
-    await Storage.saveOrdemServico(o);
-    mostrarToast(ligar ? 'OS marcada como DEVE COBRAR.' : 'OS voltou para Em Aberto.', ligar ? 'warning' : 'info');
-    renderizarAssistenciaTecnica();
-  } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
-}
-
-async function desfazerRecebidoOS(id) {
-  if (!confirmar('Desfazer a marcação de recebimento desta OS?')) return;
-  const o = Storage.getOrdemServico(id);
-  if (!o) return;
-  o.recebimento = 'aberto';
-  o.dataRecebimento = null;
-  try {
-    await Storage.saveOrdemServico(o);
-    mostrarToast('Marcação de recebimento removida.', 'info');
-    renderizarAssistenciaTecnica();
-  } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
-}
-
-async function reabrirOS(id) {
-  if (!confirmar('Isso vai reabrir a OS e devolvê-la à tabela principal. Confirmar?')) return;
-  const o = Storage.getOrdemServico(id);
-  if (!o) return;
-  o.status = 'em_andamento';
-  o.dataConclusao = null;
-  try {
-    await Storage.saveOrdemServico(o);
-    mostrarToast('OS reaberta.', 'info');
-    renderizarAssistenciaTecnica();
-  } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
-}
+// A OS abre numa tela só dela (js/assistencia.js), onde ficam as etapas: orçamento, em serviço, pronta e recebida.
+function verDetalhesOS(id) { RCM_ASSIST.abrir(id); }
 
 async function deletarOS(id) {
   const o = Storage.getOrdemServico(id);
   if (!o) return;
   if (o.nfse && o.nfse.numero) { mostrarToast(`Esta OS tem a NFS-e nº ${o.nfse.numero} e não pode ser excluída.`, 'error'); return; }
-  if (!confirmar(`Excluir permanentemente a OS #${o.numeroOS || id}?\nEsta ação não pode ser desfeita.`)) return;
+  if (!confirmar(`Excluir permanentemente a OS #${o.numeroOS || id}?\n${RCM_PED.avisoExcluir(o)}Esta ação não pode ser desfeita.`)) return;
   try {
     const assistVinculada = Storage.getAssistencias().find(a => a.osId === id);
+    await Storage.deleteOrdemServico(id);  // primeiro a OS: o banco pode recusar (robô levando ao Syndata), e aí a comissão fica
     if (assistVinculada) await Storage.deleteAssistencia(assistVinculada.id);
-    await Storage.deleteOrdemServico(id);
     mostrarToast('OS excluída.', 'warning');
     fecharModal();
-    renderizarAssistenciaTecnica();
+    if (paginaAtual === 'os') navegarPara('assistencia-tecnica'); else renderizarAssistenciaTecnica();
   } catch (e) { mostrarToast('Erro ao excluir: ' + e.message, 'error'); }
 }
 
@@ -2180,12 +2048,17 @@ async function deletarOS(id) {
 
 async function _sincronizarAssistenciaOS(o) {
   const existente = Storage.getAssistencias().find(a => a.osId === o.id);
+  if (['orcamento', 'cancelado'].includes(o.status)) {   // sem o cliente aprovar não há comissão
+    if (existente) await Storage.deleteAssistencia(existente.id);
+    return;
+  }
+  const dia = o.aprovadaEm || o.dataAbertura || '';      // nasceu orçamento: conta no mês em que o cliente aprovou
   const payload = {
     osId:       o.id,
-    mesAno:     (o.dataAbertura || '').substring(0, 7),
+    mesAno:     dia.substring(0, 7),
     numeroOS:   o.numeroOS || '',
     cliente:    o.cliente?.nome || '',
-    data:       o.dataAbertura || '',
+    data:       dia,
     descricao:  o.descricaoServico || '',
     valorBruto: o.valorTotal || 0,
     tecnicos:   o.tecnicos || [],
@@ -2247,24 +2120,6 @@ function habilitarEdicaoOS(id) {
         <input type="text" id="edit-os-valor-total" class="edit-input" value="${formatarMoedaInput(Number(o.valorTotal) || 0)}" placeholder="Ex: 1.234,56">
       </div>
     </div>
-    <div class="form-grid">
-      <div class="form-group">
-        <label class="edit-label">Status</label>
-        <select id="edit-os-status" class="edit-input">
-          <option value="em_andamento" ${o.status !== 'concluido' ? 'selected' : ''}>Em Andamento</option>
-          <option value="concluido" ${o.status === 'concluido' ? 'selected' : ''}>Concluído</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="edit-label">Recebimento</label>
-        <select id="edit-os-status-recebimento" class="edit-input">
-          <option value="aberto"   ${(o.recebimento || 'aberto') === 'aberto'   ? 'selected' : ''}>Em Aberto</option>
-          <option value="deve_cobrar" ${o.recebimento === 'deve_cobrar' ? 'selected' : ''}>Deve Cobrar</option>
-          <option value="parcial"  ${o.recebimento === 'parcial'  ? 'selected' : ''}>Recebido Parcial</option>
-          <option value="recebido" ${o.recebimento === 'recebido' ? 'selected' : ''}>Recebido</option>
-        </select>
-      </div>
-    </div>
     <div class="form-group">
       <label class="edit-label">Técnicos que Realizaram</label>
       <div class="com-checkboxes">${tecCheckboxes}</div>
@@ -2285,12 +2140,10 @@ function habilitarEdicaoOS(id) {
     </div>`;
 
   const rodape = `
-    <button class="btn-secondary" onclick="verDetalhesOS('${id}')">&#8592; Cancelar</button>
+    <button class="btn-secondary" onclick="fecharModal()">&#8592; Cancelar</button>
     <button class="btn-primary" onclick="salvarEdicaoOS('${id}')">Salvar Alterações</button>`;
 
-  document.getElementById('modal-title').textContent = `Editando OS #${o.numeroOS || id}`;
-  document.getElementById('modal-body').innerHTML = corpo;
-  document.getElementById('modal-footer').innerHTML = rodape;
+  abrirModal(`Editando OS #${o.numeroOS || id}`, corpo, rodape);
   renderizarItensEdicaoOS();
 }
 
@@ -2366,8 +2219,6 @@ async function salvarEdicaoOS(id) {
   const descricaoEditada = document.getElementById('edit-os-descricao')?.value?.trim();
   if (descricaoEditada !== undefined) o.descricaoServico = descricaoEditada;
 
-  o.status      = document.getElementById('edit-os-status')?.value || o.status || 'em_andamento';
-  o.recebimento = document.getElementById('edit-os-status-recebimento')?.value || o.recebimento || 'aberto';
   o.tecnicos    = Array.from(document.querySelectorAll('input[name="edit-os-tec"]:checked')).map(cb => cb.value);
 
   try {
@@ -2377,7 +2228,6 @@ async function salvarEdicaoOS(id) {
     editandoOSId = null;
     itensEdicaoOSTemp = [];
     verDetalhesOS(id);
-    renderizarAssistenciaTecnica();
   } catch (e) {
     mostrarToast('Erro ao salvar: ' + e.message, 'error');
   }

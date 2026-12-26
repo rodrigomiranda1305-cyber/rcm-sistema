@@ -2,6 +2,7 @@
 // Busca única (nome, fantasia, código, CNPJ/CPF, telefone, cidade), ficha completa com contatos,
 // "Novo cliente" pelo CNPJ (Receita, com IE) ou pelo CPF (endereço pelo CEP).
 // Cliente novo vai sozinho para a fila "copiar para o Syndata" (gatilho no banco).
+// 25/12 (plano 5.6): clicar no cliente abre a ficha com tudo (js/cliente_ficha.js); a janela daqui ficou só para o cadastro.
 (function () {
   const CAMPOS = 'codigo, codigo_syndata, tipo, documento, nome, fantasia, ie, ie_indicador, situacao_receita, cep, logradouro, numero, complemento, bairro, cidade, uf, ibge, telefone, celular, email, email_nfe, observacoes, ativo, origem, criado_em, atualizado_em';
   let ultimaBusca = '';
@@ -11,6 +12,7 @@
     if (!el.dataset.montada) {
       el.dataset.montada = '1';
       el.innerHTML = `
+        <div id="cli-lista-tela">
         <div class="page-header">
           <h1>Clientes</h1>
           <button class="btn-primary" onclick="RCM_CLIENTES.novo()">&#43; Novo cliente</button>
@@ -20,10 +22,15 @@
         <div id="cli-info" class="form-note" style="margin:8px 0 12px"></div>
         <div class="table-wrapper"><table class="data-table">
           <thead><tr><th>Código</th><th>Cliente</th><th>CNPJ/CPF</th><th>Cidade</th><th>Telefone</th><th>Syndata</th></tr></thead>
-          <tbody id="cli-lista"></tbody></table></div>`;
+          <tbody id="cli-lista"></tbody></table></div>
+        </div>
+        <div id="cli-ficha" style="display:none"></div>`;
       const busca = document.getElementById('cli-busca');
       busca.addEventListener('input', RCM.esperar(() => listar(busca.value), 250));
     }
+    if (RCM_FICHA.mostrar()) return;
+    document.getElementById('cli-ficha').style.display = 'none';
+    document.getElementById('cli-lista-tela').style.display = '';
     listar(document.getElementById('cli-busca').value);
     setTimeout(() => document.getElementById('cli-busca').focus(), 50);
   }
@@ -46,7 +53,7 @@
       const ms = Math.round(performance.now() - t0);
       info.textContent = texto ? `${lista.length} achado(s) em ${ms} ms` : 'Os 30 mexidos por último. Digite para buscar entre todos.';
       corpo.innerHTML = lista.length ? lista.map(c => `
-        <tr style="cursor:pointer${c.ativo ? '' : ';opacity:.55'}" onclick="RCM_CLIENTES.ficha(${c.codigo})">
+        <tr style="cursor:pointer${c.ativo ? '' : ';opacity:.55'}" onclick="RCM_FICHA.abrir(${c.codigo})">
           <td><strong>${c.codigo}</strong></td>
           <td>${RCM.esc(c.nome)}${c.fantasia && c.fantasia !== c.nome ? `<br><small style="color:var(--text-light)">${RCM.esc(c.fantasia)}</small>` : ''}${c.ativo ? '' : ' <span class="badge">inativo</span>'}</td>
           <td>${RCM.esc(RCM.doc(c.documento))}</td>
@@ -147,6 +154,7 @@
       await RCM.q(RCM.sb().from('clientes').update(d).eq('codigo', codigo));
       RCM.toast('Cliente ' + codigo + ' salvo', 'success');
       fecharModal();
+      RCM_FICHA.atualizar();
       listar(document.getElementById('cli-busca').value);
     } catch (e) {
       RCM.toast(e.message, 'error');
@@ -158,6 +166,7 @@
     if (!d.nome && !d.telefone) return RCM.toast('Ponha pelo menos o nome ou o telefone.', 'error');
     try {
       await RCM.q(RCM.sb().from('cliente_contatos').insert({ cliente: codigo, ...d, telefone: d.telefone ? RCM.so(d.telefone) : null }));
+      RCM_FICHA.atualizar();
       ficha(codigo);
     } catch (e) { RCM.toast(e.message, 'error'); }
   }
@@ -165,6 +174,7 @@
   async function tirarContato(id, codigo) {
     try {
       await RCM.q(RCM.sb().from('cliente_contatos').delete().eq('id', id));
+      RCM_FICHA.atualizar();
       ficha(codigo);
     } catch (e) { RCM.toast(e.message, 'error'); }
   }
@@ -209,7 +219,7 @@
       const doc = RCM.so(campo.value);
       const ja = await RCM.q(RCM.sb().from('clientes').select('codigo, nome').eq('documento', doc).limit(1));
       if (ja.length) {
-        fonte.innerHTML = `<strong>Já é cliente: código ${ja[0].codigo} · ${RCM.esc(ja[0].nome)}</strong> <button class="btn-link" onclick="RCM_CLIENTES.ficha(${ja[0].codigo})">abrir a ficha</button>`;
+        fonte.innerHTML = `<strong>Já é cliente: código ${ja[0].codigo} · ${RCM.esc(ja[0].nome)}</strong> <button class="btn-link" onclick="RCM_FICHA.abrir(${ja[0].codigo})">abrir a ficha</button>`;
         return;
       }
       const f = await RCM.cnpj(doc);

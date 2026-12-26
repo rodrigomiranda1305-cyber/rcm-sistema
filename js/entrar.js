@@ -10,7 +10,10 @@
 
 (function () {
   const CFG = window.RCM_CONFIG || {};
-  const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+  // versão fixa e conferida (plano 6.7): antes vinha a mais nova do dia, sem ninguém testar. Trocar as duas linhas juntas:
+  // a conferência é o "hash" de https://data.jsdelivr.com/v1/packages/npm/@supabase/supabase-js@<versão>?structure=flat
+  const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
+  const SUPABASE_JS_CONFERE = 'sha256-TsO36HseQcOxHmL/OloGa7jzXMGKnwbql+A+1YlSt4I=';
   const linkDoEmail = /type=(invite|recovery|signup)/.exec(location.hash || '');  // lido antes de a biblioteca limpar o endereço
   const soVer = new URLSearchParams(location.search).has('ver-entrar');
 
@@ -25,14 +28,14 @@
     if (soVer) { mostrar('entrar'); return; }
     if (CFG.banco !== 'supabase') { liberar(null); return; }
     try {
-      await carregar(SUPABASE_JS);
+      await carregar(SUPABASE_JS, SUPABASE_JS_CONFERE);
       const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
       });
       RCM_ENTRAR.cliente = sb;
       sb.auth.onAuthStateChange((evento) => {
         if (evento === 'PASSWORD_RECOVERY') mostrar('nova-senha');
-        if (evento === 'SIGNED_OUT') location.replace(location.pathname);
+        if (evento === 'SIGNED_OUT' && !barrado) location.replace(location.pathname);
       });
       const { data } = await sb.auth.getSession();
       if (data.session && linkDoEmail) return mostrar('nova-senha');
@@ -44,17 +47,26 @@
     }
   }
 
+  // Não pode entrar: sai da conta e fica nesta tela, com o motivo à vista (antes ela se recarregava e o motivo sumia).
+  let barrado = false;
+  async function barrar(motivo) {
+    mostrar('entrar');
+    aviso(motivo);
+    barrado = true;
+    await RCM_ENTRAR.cliente.auth.signOut({ scope: 'local' });
+    barrado = false;
+  }
+
   async function conferirAcesso(sessao) {
     const sb = RCM_ENTRAR.cliente;
-    const { data: perfil, error } = await sb.from('perfis').select('nome, papel, ativo').eq('id', sessao.user.id).maybeSingle();
+    const { data: perfil, error } = await sb.from('perfis').select('nome, papel, ativo, ve_contas').eq('id', sessao.user.id).maybeSingle();
     if (error || !perfil || !perfil.ativo) {
-      mostrar('entrar');
-      aviso(error ? 'Não consegui conferir o seu acesso: ' + error.message
-                  : 'Seu e-mail ainda não tem acesso liberado. Fale com o Rodrigo.');
-      await sb.auth.signOut({ scope: 'local' });
-      return;
+      return barrar(error ? 'Não consegui conferir o seu acesso: ' + error.message
+                          : 'Seu e-mail ainda não tem acesso liberado. Fale com o Rodrigo.');
     }
     RCM_ENTRAR.usuario = { id: sessao.user.id, email: sessao.user.email, ...perfil };
+    const motivo = await RCM_ACESSO.ligar(perfil, sb);   // quem não é dono: menu e botões da função (js/acesso.js)
+    if (motivo) return barrar(motivo);
     fechar();
     botaoSair(perfil.nome || sessao.user.email);
     liberar(sb);
@@ -200,10 +212,12 @@
     menu.appendChild(b);
   }
 
-  function carregar(src) {
+  function carregar(src, confere) {
     return new Promise((ok, falha) => {
       const s = document.createElement('script');
       s.src = src;
+      s.integrity = confere;           // arquivo trocado no caminho: o navegador recusa
+      s.crossOrigin = 'anonymous';
       s.onload = ok;
       s.onerror = () => falha(new Error('não carregou a biblioteca do banco'));
       document.head.appendChild(s);

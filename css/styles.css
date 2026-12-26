@@ -995,6 +995,7 @@ select:focus, input:focus {
   .mob-fab { display: flex; }
   /* Ocultar botão no page-header onde FAB substitui */
   #page-pedidos .page-header .mob-hide-fab,
+  #page-assistencia-tecnica .page-header .mob-hide-fab,
   #page-tarefas .page-header .mob-hide-fab { display: none; }
 
   /* Filtros colapsáveis */
@@ -3244,6 +3245,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 .nav-ico { width: 20px; height: 20px; flex-shrink: 0; }
 .nav-btn:hover  { background: #f4f4f5; color: #111; }
+.nav-btn[hidden] { display: none !important; }   /* aba que a pessoa não vê (js/acesso.js) */
 .nav-btn.active { background: #111; color: #fff; font-weight: 600; }
 .side-menu-footer { border-top: 1px solid var(--border); padding-top: 10px; }
 .nav-btn.btn-exportar { border: none; background: transparent; color: #3f3f46; }
@@ -3425,6 +3427,80 @@ select:focus, input:focus, textarea:focus {
 .orc-in { width: 100%; padding: 11px 13px; font-size: 15px; border: 1px solid #cfcfcf; border-radius: 8px; background: #fff; box-sizing: border-box; }
 .orc-in:focus { outline: none; border-color: #111; box-shadow: 0 0 0 3px rgba(0,0,0,.08); }
 .orc-res > div:hover { background: #f4f4f4; }
+
+/* Ficha do cliente com tudo (25/12, js/cliente_ficha.js) */
+.fc-topo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.fc-topo > :first-child { margin-right: auto; }
+.fc-nome { font-size: 26px; line-height: 1.2; letter-spacing: -.02em; margin-bottom: 6px; text-wrap: balance; }
+.fc-dados { font-size: 14px; color: var(--text-light); }
+.fc-dados > span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.fc-dados > span:not(:last-child)::after { content: '·'; margin: 0 7px; color: var(--text-muted); font-weight: 400; }
+.fc-obs { margin-top: 10px; padding: 10px 14px; background: #fffbeb; border-radius: 10px; font-size: 13.5px; white-space: pre-line; max-width: 80ch; }
+.fc-lojas { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: 13px; color: var(--text-light); }
+.fc-lojas button { padding: 4px 10px; border: 1px solid var(--border-dark); border-radius: 8px; background: #fff; font: inherit; color: var(--text); cursor: pointer; }
+.fc-lojas button:hover { border-color: #71717a; }
+.fc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 20px 0 30px; }
+.fc-card { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.fc-card span, .fc-card small { display: block; font-size: 12.5px; color: var(--text-light); }
+.fc-card b { display: block; margin: 2px 0 3px; font-size: 22px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.fc-card.ruim { background: #fef2f2; border-color: #f0b4ae; }
+.fc-card.ruim small { color: #b42318; font-weight: 600; }
+.fc-h2 { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
+.fc-lista + .fc-h2, .fc-vazio + .fc-h2, .fc-nota + .fc-h2 { margin-top: 30px; }
+.fc-vazio { color: var(--text-light); }
+.fc-nota { margin-top: 10px; font-size: 12.5px; color: var(--text-light); max-width: 90ch; }
+.fc-lista { list-style: none; border-radius: 12px; border: 1px solid var(--border); background: #fff; overflow: hidden; }
+.fc-lista li { display: grid; grid-template-columns: 92px 1fr auto; gap: 12px; align-items: baseline; padding: 11px 16px; }
+.fc-lista li + li { border-top: 1px solid #f0f0f2; }
+.fc-lista li.forte { background: #fef2f2; }
+.fc-lista li.forte .fc-txt small, .fc-lista li.forte .fc-tipo { color: #b42318; }
+.fc-tipo { font-size: 12.5px; color: var(--text-light); }
+.fc-txt { min-width: 0; overflow-wrap: anywhere; }
+.fc-txt small { display: block; font-size: 12.5px; color: var(--text-light); }
+.fc-valor { font-weight: 700; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.fc-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: inherit; text-align: left; text-decoration: underline; text-decoration-color: #b8b8c0; text-underline-offset: 3px; cursor: pointer; }
+.fc-link:hover { text-decoration-color: currentColor; }
+.fc-ok { color: #15803d; } .fc-ruim { color: #b42318; font-weight: 600; } .fc-meio { color: #92400e; } .fc-nada { color: var(--text-light); }
+.fc-equip td { vertical-align: top; }
+.fc-abas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.fc-abas button { padding: 6px 12px; border: 1px solid var(--border-dark); border-radius: 9px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.fc-abas button small { color: var(--text-light); font-variant-numeric: tabular-nums; }
+.fc-abas button.ativa { background: #111; border-color: #111; color: #fff; }
+.fc-abas button.ativa small { color: #d4d4d8; }
+.fc-hist { border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
+.fc-hist details + details { border-top: 1px solid #f0f0f2; }
+.fc-hist summary { display: grid; grid-template-columns: 84px 1fr 170px 120px; gap: 12px; align-items: baseline; padding: 11px 16px; list-style: none; cursor: pointer; }
+.fc-hist summary::-webkit-details-marker { display: none; }
+.fc-hist summary:hover { background: #fafafa; }
+.fc-hist summary:focus-visible, .fc-link:focus-visible, .fc-abas button:focus-visible, .fc-lojas button:focus-visible { outline: 2px solid #111; outline-offset: -2px; }
+.fc-data { font-size: 13px; color: var(--text-light); font-variant-numeric: tabular-nums; }
+.fc-sit { font-size: 13px; text-align: right; }
+.fc-det { padding: 2px 16px 16px 112px; font-size: 13.5px; }
+.fc-det > * + * { margin-top: 10px; }
+.fc-itens { padding-left: 18px; }
+.fc-itens small { color: var(--text-light); }
+.fc-parc td { padding: 3px 18px 3px 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .fc-topo > :first-child { flex: 0 0 100%; padding: 4px 0; border: 0; background: none; text-align: left; box-shadow: none; }
+  .fc-nome { font-size: 21px; }
+  .fc-cards { grid-template-columns: 1fr 1fr; }
+  .fc-card b { font-size: 17px; }
+  .fc-lista li { grid-template-columns: 1fr auto; gap: 2px 12px; }
+  .fc-lista .fc-tipo { grid-column: 1 / -1; }
+  .fc-hist summary { grid-template-columns: 1fr auto; gap: 2px 12px; }
+  .fc-hist .fc-txt { grid-column: 1; grid-row: 2; }
+  .fc-hist .fc-valor { grid-column: 2; grid-row: 2; }
+  .fc-hist .fc-sit { grid-column: 2; grid-row: 1; }
+  .fc-det { padding-left: 16px; }
+  .fc-parc td { padding-right: 10px; }
+  .fc-equip, .fc-equip tbody { display: block; min-width: 0; }
+  .fc-equip thead { display: none; }
+  .fc-equip tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px 16px; }
+  .fc-equip tr + tr { border-top: 1px solid #f0f0f2; }
+  .fc-equip tbody td { display: block; padding: 0; border: 0; }
+  .fc-equip td:first-child { grid-column: 1 / -1; }
+  .fc-equip td[data-r]::before { content: attr(data-r); display: block; font-size: 12px; color: var(--text-light); }
+}
 /* parcelas calculadas, embaixo da forma de pagamento do orçamento */
 .pg-previa { margin-top: 8px; padding: 4px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 13px; }
 .pg-previa .pg { display: flex; gap: 12px; padding: 5px 0; flex-wrap: wrap; }

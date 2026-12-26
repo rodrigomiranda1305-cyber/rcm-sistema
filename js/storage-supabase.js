@@ -97,7 +97,7 @@ function _sb() {
 function _erro(error, onde) {
   if (error) {
     console.error('[banco] ' + onde + ':', error);
-    throw new Error(error.message || String(error));
+    throw RCM_ERROS.banco(error, onde);
   }
 }
 

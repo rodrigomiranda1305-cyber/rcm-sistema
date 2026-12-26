@@ -73,7 +73,7 @@
 
   // ── Aba Robôs: o que a tela pediu aos robôs do PC da RCM ──────
   const NOMES = { cliente_para_syndata: 'Copiar cliente para o Syndata', produto_para_syndata: 'Cadastrar item no Syndata',
-                  orcamento_enviar: 'Enviar orçamento ao cliente', pedido_para_syndata: 'Levar pedido ao Syndata', nfse_emitir: 'Emitir NFS-e',
+                  orcamento_enviar: 'Enviar orçamento ao cliente', pedido_para_syndata: 'Levar pedido ao Syndata', os_para_syndata: 'Levar OS ao Syndata', nfse_emitir: 'Emitir NFS-e',
                   nfe_emitir: 'Emitir NF-e', nfe_cancelar: 'Cancelar NF-e', nfe_buscar_entradas: 'Buscar notas de fornecedor', financeiro_syndata: 'Ler o financeiro do Syndata' };
   async function paginaFila() {
     const el = document.getElementById('page-fila');
@@ -88,11 +88,11 @@
       document.getElementById('fila-lista').innerHTML = l.length ? l.map(x => `
         <tr>
           <td>${RCM.dataHora(x.criado_em)}</td>
-          <td>${NOMES[x.tipo] || x.tipo} <strong>${RCM.esc((x.dados && x.dados.os) ? 'OS ' + x.dados.os : x.ref)}</strong>${x.dados && x.dados.nome ? '<br><small>' + RCM.esc(x.dados.nome) + '</small>' : ''}</td>
+          <td>${NOMES[x.tipo] || x.tipo} <strong>${RCM.esc((x.dados && x.dados.os) ? 'OS ' + x.dados.os : (x.dados && x.dados.pedido) || x.ref)}</strong>${x.dados && x.dados.nome ? '<br><small>' + RCM.esc(x.dados.nome) + '</small>' : ''}</td>
           <td><small>${RCM.esc(x.pedido_por || '')}</small></td>
           <td>${RCM.seloFila(x)}</td>
           <td><small>${RCM.esc(x.resultado || '')}</small></td>
-          <td>${x.tipo.startsWith('nfe_') ? '' : `${['manual', 'erro'].includes(x.situacao) ? `<button class="btn-success" onclick="RCM_FUNC.filaFeito(${x.id})">Já fiz</button>` : ''}
+          <td>${x.tipo.startsWith('nfe_') ? '' : `${['manual', 'erro'].includes(x.situacao) ? `<button class="btn-success" onclick="${/^(pedido|os)_para_syndata$/.test(x.tipo) ? `RCM_PED.informar('${RCM.esc(x.ref)}')` : `RCM_FUNC.filaFeito(${x.id})`}">Já fiz</button>` : ''}
               ${['pendente', 'erro', 'manual'].includes(x.situacao) ? `<button class="btn-danger-sm" onclick="RCM_FUNC.filaCancelar(${x.id})">Cancelar</button>` : ''}`}</td>
         </tr>`).join('') : '<tr><td colspan="6" class="empty-state">Nada pedido aos robôs ainda.</td></tr>';
     } catch (e) {

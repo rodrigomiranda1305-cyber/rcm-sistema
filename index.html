@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="css/efeitos.css">
   <link rel="stylesheet" href="css/fin_visao.css">
   <link rel="stylesheet" href="css/notas.css">
+  <link rel="stylesheet" href="css/contas.css">
+  <link rel="stylesheet" href="css/assistencia.css">
   <link rel="stylesheet" href="css/entrar.css">
 </head>
 <body>
@@ -58,6 +60,7 @@
   <button class="nav-btn" data-page="estoque"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span>Estoque Usados</span></button>
   <div class="nav-group">Financeiro</div>
   <button class="nav-btn" data-page="fin-visao"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span>Visão geral</span></button>
+  <button class="nav-btn" data-page="contas" hidden><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg><span>Contas</span></button>
   <button class="nav-btn" data-page="fornecedores"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Saldo Fornecedores</span></button>
   <div class="nav-group">Gestão</div>
   <button class="nav-btn" data-page="tarefas"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Tarefas</span></button>
@@ -278,11 +281,16 @@
     <div class="page-header">
       <h1>Assistência Técnica</h1>
       <span class="mob-hide-fab" style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn-secondary" onclick="navegarPara('upload-os')" title="OS que nasceu no Syndata: importa o PDF dela">Importar PDF do Syndata</button>
         <button class="btn-primary" onclick="RCM_OS.nova()">&#43; Nova OS</button>
       </span>
     </div>
 
+    <div class="as-abas" id="as-abas"></div>
+    <div id="as-quadro" class="as-quadro"></div>
+    <div id="as-garantias" hidden></div>
+    <div id="as-notas" hidden></div>
+
+    <div id="as-lista" hidden>
     <div class="cards-grid">
       <div class="card card-blue">
         <div class="card-icon"></div>
@@ -317,6 +325,7 @@
         <label>Status</label>
         <select id="filter-os-status">
           <option value="">Todos</option>
+          <option value="orcamento">Orçamento</option>
           <option value="em_andamento">Em Andamento</option>
           <option value="concluido">Concluído</option>
         </select>
@@ -386,8 +395,14 @@
       </div>
     </div>
 
+    <button class="ct-mais" onclick="navegarPara('upload-os')" title="OS que nasceu no Syndata: importa o PDF dela">Importar PDF de OS antiga do Syndata</button>
+    </div>
+
     <button class="mob-fab" onclick="RCM_OS.nova()">&#43; Nova OS</button>
   </div>
+
+  <!-- A OS numa tela só (js/assistencia.js) -->
+  <div id="page-os" class="page"></div>
 
   <!-- ════════════════════════════════════════════════════ -->
   <!-- PÁGINA: NOVA ORDEM DE SERVIÇO (upload + formulário)  -->
@@ -1657,6 +1672,7 @@
   <div id="page-catalogo" class="page"></div>
   <div id="page-cad-fornecedores" class="page"></div>
   <div id="page-fin-visao" class="page"></div>
+  <div id="page-contas" class="page"></div>
   <div id="page-orcamentos" class="page"></div>
   <div id="page-notas" class="page"></div>
   <div id="page-os-editor" class="page"></div>
@@ -2284,16 +2300,21 @@
 <!-- ════════════════════════════════════════════════════════ -->
 <!-- SCRIPTS                                                  -->
 <!-- ════════════════════════════════════════════════════════ -->
-<!-- Banco: config.js diz qual (firebase hoje, supabase depois da virada); entrar.js é a tela de entrada. -->
+<!-- config.js diz onde está o banco; erros.js vem logo depois, para pegar o que quebrar nos outros; entrar.js é a tela de entrada. -->
 <script src="js/config.js"></script>
+<script src="js/erros.js"></script>
+<script src="js/acesso.js"></script>
 <script src="js/entrar.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha256-/tanOfjQ8GhxdN5s0UdF/A/HgJFEqxE9IpCKJr8Nf+o=" crossorigin="anonymous"></script>
 <script src="libs/pdf.min.js"></script>
 <script src="js/storage-supabase.js"></script>
 <script src="js/pdf-extractor.js"></script>
 <script src="js/app.js"></script>
 <script src="js/comum.js"></script>
 <script src="js/pagamento.js"></script>
+<script src="js/contas.js"></script>
+<script src="js/assistencia.js"></script>
+<script src="js/cliente_ficha.js"></script>
 <script src="js/clientes.js"></script>
 <script src="js/catalogo.js"></script>
 <script src="js/fornecedores_cad.js"></script>
