@@ -14,6 +14,39 @@ const RCM = {
     if (error) throw RCM_ERROS.banco(error);
     return data;
   },
+  // Lista inteira: o banco devolve no máximo 1.000 linhas por vez, e o que passava disso sumia da tela sem aviso (26/12/2026).
+  // monta = () => a consulta, com uma ordem que não empata (o código ou o id por último), sem .limit().
+  async todos(monta) {
+    const tudo = [];
+    for (;;) {
+      const l = await RCM.q(monta().range(tudo.length, tudo.length + 999));
+      tudo.push(...l);
+      if (l.length < 1000) return tudo;
+    }
+  },
+  // Formulário de cadastro (cliente, produto, fornecedor, funcionário): grava só o que a pessoa mudou em relação a "antes" (a linha como estava ao
+  // abrir). Se outra pessoa mudou o mesmo campo nesse meio-tempo, pergunta. O que mudaram em outro campo fica.
+  async mudar(tabela, chave, id, d, antes) {
+    const igual = (a, b) => (a ?? '') === (b ?? '') || ([a, b].some(x => typeof x === 'number') && (a ?? '') !== '' && (b ?? '') !== '' && Number(a) === Number(b));
+    const campos = Object.keys(d).filter(k => !igual(d[k], antes[k]));
+    if (!campos.length) return;
+    for (let vez = 0; vez < 4; vez++) {
+      const [agora] = await RCM.q(RCM.sb().from(tabela).select([...new Set([...campos, 'atualizado_em'])].join(',')).eq(chave, id));
+      if (!agora) throw new Error('Este cadastro não existe mais. Feche e abra a aba de novo.');
+      const briga = campos.filter(k => !igual(agora[k], antes[k]) && !igual(agora[k], d[k]));
+      if (briga.length) {
+        const q = await RCM.q(RCM.sb().rpc('quem_mudou', { p_tabela: tabela, p_registro: String(id) })).catch(() => null) || {};
+        const quem = !q.quem || /^rob/.test(q.quem) ? 'O robô' : q.quem;
+        if (!window.confirm(`${quem} mudou este cadastro${q.quando ? ' às ' + new Date(q.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}, enquanto você editava.\n\n`
+          + briga.map(k => `${RCM_HIST.nome(tabela, k)}\n   está: ${RCM_HIST.valor(tabela, k, agora[k])}\n   você pôs: ${RCM_HIST.valor(tabela, k, d[k])}`).join('\n')
+          + '\n\nOK = fica o que você pôs.\nCancelar = não grava nada, e o que você digitou continua na tela.')) throw new Error('Nada foi gravado. O que você digitou continua aqui.');
+      }
+      const gravou = await RCM.q(RCM.sb().from(tabela).update(Object.fromEntries(campos.map(k => [k, d[k]]))).eq(chave, id).eq('atualizado_em', agora.atualizado_em).select(chave));
+      if (gravou.length) return;   // nenhuma linha: alguém gravou entre a leitura e agora; confere de novo
+      antes = { ...antes, ...Object.fromEntries(briga.map(k => [k, agora[k]])) };
+    }
+    throw new Error('Outra pessoa está gravando este cadastro agora. Tente de novo em um minuto.');
+  },
   esc(t) {
     return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   },
@@ -144,7 +177,8 @@ const RCM = {
              cidade: RCM.mai(d.localidade), uf: d.uf || null, ibge: Number(d.ibge) || null };
   },
   dataBr(iso) { return iso ? new Date(String(iso).slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : ''; },
-  hoje() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); },  // o dia daqui, não o de Londres
+  hoje() { return RCM.dia(); },
+  dia(quando) { const d = quando ? new Date(quando) : new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); },  // o dia daqui, não o de Londres
   endereco(c) {
     c = c || {};
     return [[c.logradouro, c.numero].filter(Boolean).join(', '), c.bairro, [c.cidade, c.uf].filter(Boolean).join('/')].filter(Boolean).join(' – ');

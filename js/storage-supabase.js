@@ -107,6 +107,36 @@ function _limpo(obj) {
   return JSON.parse(JSON.stringify(resto));
 }
 
+// ── Dois mexendo no mesmo registro (26/12/2026) ─────────────────────────────
+// Cada registro da memória lembra como estava no banco quando foi lido: registro[_DE] = { id, cru }. O {...p, x: 1} leva isso junto; o JSON, não.
+// Ao gravar vai só o que mudou em relação a ele, pela função gravar_junto do banco: o que outra pessoa mudou em outro campo fica, e se foi no
+// mesmo campo o banco avisa (RC409) em vez de um apagar o do outro.
+const _DE = Symbol('como estava no banco');
+const _copia = v => Array.isArray(v) ? v.map(_copia)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, _copia(x)])) : v;
+
+function _igual(a, b) {   // como o banco compara: a ordem dos campos não conta
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every(k => k in b && _igual(a[k], b[k]));
+}
+const _vazio = v => v === undefined || v === null || v === '';
+
+function _com(d, chaves, depois) {   // d com os campos trocados
+  const r = { ...d };
+  for (const k of chaves) if (k in depois) r[k] = depois[k]; else delete r[k];
+  return r;
+}
+
+// "2026-12-26T21:00:00.12+00:00" em microssegundos: o Date guarda só milésimos, e duas gravações seguidas cabem num.
+function _quando(em) {
+  const m = /^(.*?\d\d:\d\d:\d\d)(?:\.(\d{1,6}))?(.*)$/.exec(em || '');
+  return m ? Date.parse(m[1].replace(' ', 'T') + (m[3] || 'Z').replace(/^([+-]\d\d)$/, '$1:00')) * 1000 + Number((m[2] || '').padEnd(6, '0')) : 0;
+}
+
+const _jaMexeram = e => console.warn('[banco] acerto automático não entrou:', e.message);   // outro computador aberto na mesma hora: ele já fez
+
 const Storage = {
   _pedidos: [],
   _estoque: [],
@@ -128,6 +158,10 @@ const Storage = {
   _finContasReceber: [],
   _onUpdate: () => {},
   _caiu: false,
+  _reg: Object.fromEntries(_LISTAS.map(l => [l[0], new Map()])),   // por coleção: id -> { cru, em (o que o banco disse por último), pend (o que mandei e não voltou), ... }
+  _apagados: new Map(),   // 'coleção/id' -> passo: um aviso atrasado não ressuscita o que saiu
+  _fotos: {},             // 'coleção/id' -> como estava quando o formulário abriu
+  _passo: 0,
 
   // ── Carrega tudo e fica ouvindo as mudanças ───────────────
   init(onUpdate) {
@@ -146,8 +180,8 @@ const Storage = {
 
   async _lerTabela(tabela) {
     const todos = [];
-    for (let de = 0; ; de += 1000) {
-      const { data, error } = await _sb().from(tabela).select('id,dados').range(de, de + 999);
+    for (let de = 0; ; de += 1000) {   // sem ordem fixa, uma página podia repetir a linha da outra e perder uma
+      const { data, error } = await _sb().from(tabela).select('id,dados,atualizado_em').order('id').range(de, de + 999);
       _erro(error, 'ler ' + tabela);
       todos.push(...data);
       if (data.length < 1000) break;
@@ -156,16 +190,29 @@ const Storage = {
   },
 
   _montar(colecao, linha) {
-    const def = _LISTA_DA[colecao];
-    const obj = { id: linha.id, ..._normalizarNumeros(linha.dados || {}) };
-    return def && def[4] ? _normalizarTecnicos(obj) : obj;
+    const def = _LISTA_DA[colecao], cru = linha.dados || {};
+    let obj = { id: linha.id, ..._normalizarNumeros(_copia(cru)) };
+    if (def && def[4]) obj = _normalizarTecnicos(obj);
+    obj[_DE] = { id: linha.id, cru };
+    return obj;
   },
 
-  async _carregarTudo() {
-    await Promise.all(_LISTAS.map(async ([colecao, campo, aviso, ordem]) => {
+  _carregarTudo() { return this._carregar(_LISTAS.map(l => l[0])); },
+
+  async _carregar(colecoes) {
+    await Promise.all(colecoes.map(async colecao => {
+      const [, campo, aviso, ordem] = _LISTA_DA[colecao];
       try {
-        const linhas = await this._lerTabela(_TABELA[colecao]);
-        this[campo] = linhas.map(l => this._montar(colecao, l)).sort(ordem);
+        const passo = this._passo, reg = this._reg[colecao], vieram = new Set();
+        for (const l of await this._lerTabela(_TABELA[colecao])) {
+          if (this._apagados.get(colecao + '/' + l.id) > passo) continue;   // saiu enquanto a lista vinha
+          vieram.add(l.id);
+          const r = reg.get(l.id) || { pend: [], trocas: [] };
+          if (r.em && _quando(l.atualizado_em) < _quando(r.em)) continue;   // já tenho uma mais nova
+          reg.set(l.id, Object.assign(r, { cru: l.dados || {}, em: l.atualizado_em }));
+        }
+        for (const [id, r] of reg) if (!vieram.has(id) && !(r.passo > passo)) reg.delete(id);
+        this[campo] = [...reg].map(([id, r]) => this._montar(colecao, { id, dados: this._vivo(r) })).sort(ordem);
       } catch (e) {
         console.error('[banco] lista ' + colecao + ':', e);
       }
@@ -179,7 +226,7 @@ const Storage = {
       canal = canal.on('postgres_changes', { event: '*', schema: 'public', table: _TABELA[colecao] }, (p) => {
         const col = _COLECAO_DA_TABELA[p.table];
         if (p.eventType === 'DELETE') this._aplicar(col, p.old.id, null);
-        else this._aplicar(col, p.new.id, p.new.dados);
+        else if (p.eventType === 'INSERT' || !this._apagados.has(col + '/' + p.new.id)) this._aplicar(col, p.new.id, p.new.dados, p.new.atualizado_em);
       });
     }
     canal.subscribe((status) => {
@@ -191,35 +238,117 @@ const Storage = {
     });
   },
 
-  // Põe na memória na hora (a tela não espera o eco do banco) e avisa a tela.
-  _aplicar(colecao, id, dados) {
+  // O registro como a pessoa o vê: o que o banco disse por último, mais o que ela mandou e ainda não voltou.
+  _vivo(r) { return r.pend.reduce((d, g) => _com(d, g.chaves, g.depois), r.cru); },
+
+  _refazer(colecao, id) {
+    const [, campo, , ordem] = _LISTA_DA[colecao];
+    const obj = this._montar(colecao, { id, dados: this._vivo(this._reg[colecao].get(id)) });
+    this[campo] = [...this[campo].filter(x => x.id !== id), obj].sort(ordem);
+    return obj;
+  },
+
+  // O que o banco disse (resposta de uma gravação ou aviso dele): põe na memória na hora e avisa a tela. dados nulo = saiu.
+  _aplicar(colecao, id, dados, em) {
     const def = _LISTA_DA[colecao];
     if (!def) return;
-    const [, campo, aviso, ordem] = def;
-    const lista = this[campo].filter(x => x.id !== id);
-    if (dados) lista.push(this._montar(colecao, { id, dados: JSON.parse(JSON.stringify(dados)) }));
-    this[campo] = lista.sort(ordem);
-    this._onUpdate(aviso);
-  },
-
-  async _gravar(colecao, obj) {
-    const id = obj.id;
-    const dados = _limpo(obj);
-    const { data, error } = await _sb().from(_TABELA[colecao]).upsert({ id, dados }).select('dados').single();
-    _erro(error, 'gravar ' + colecao);
-    this._aplicar(colecao, id, data.dados);  // o que o banco gravou: as regras de lá podem ter acertado algo
-  },
-
-  async _mesclar(colecao, id, parcial) {
-    const p = JSON.parse(JSON.stringify(parcial));
-    const { error } = await _sb().rpc('mesclar', { tabela: _TABELA[colecao], registro: id, parcial: p });
-    _erro(error, 'mudar ' + colecao);
-    const def = _LISTA_DA[colecao];
-    const atual = def && this[def[1]].find(x => x.id === id);
-    if (atual) {
-      const { id: _, ...resto } = atual;
-      this._aplicar(colecao, id, { ...resto, ...p });
+    const [, campo, aviso] = def, reg = this._reg[colecao];
+    if (!dados) {
+      reg.delete(id);
+      this._apagados.set(colecao + '/' + id, ++this._passo);
+      this[campo] = this[campo].filter(x => x.id !== id);
+      return this._onUpdate(aviso);
     }
+    const r = reg.get(id) || { pend: [], trocas: [] };
+    if (em && r.em && _quando(em) < _quando(r.em)) return;   // aviso atrasado, de antes da minha última gravação
+    const igual = r.cru && _igual(r.cru, dados);
+    this._apagados.delete(colecao + '/' + id);
+    reg.set(id, Object.assign(r, { cru: _copia(dados), em: em || r.em, passo: ++this._passo }));
+    this._refazer(colecao, id);
+    if (!igual) this._onUpdate(aviso);   // o eco do que eu mesmo gravei não redesenha a tela
+  },
+
+  // Formulário: guarda como o registro estava ao abrir (fotografar) para, ao salvar, saber o que a pessoa mudou (foto).
+  fotografar(colecao, id) {
+    const o = this[_LISTA_DA[colecao][1]].find(x => x.id === id);
+    this._fotos[colecao + '/' + id] = o && o[_DE];
+  },
+  foto(colecao, id) { return this._fotos[colecao + '/' + id]; },
+
+  // Grava. Registro novo vai inteiro; o que já existe, só os campos que mudaram (em relação à foto do formulário, ou a como estava quando foi lido).
+  async _gravar(colecao, obj, foto) {
+    const id = obj.id, chave = colecao + '/' + id, r = this._reg[colecao].get(id);
+    const dados = _limpo(obj);
+    const de = foto || (obj[_DE] && obj[_DE].id === id ? obj[_DE] : r && { id, cru: this._vivo(r) });
+    if (!r && (de || this._apagados.has(chave))) throw new Error('Este registro foi excluído por outra pessoa, e nada foi gravado. Se precisar dele, o Histórico traz de volta.');
+    if (!r) {
+      const { data, error } = await _sb().from(_TABELA[colecao]).upsert({ id, dados }).select('dados,atualizado_em').single();
+      _erro(error, 'gravar ' + colecao);
+      this._aplicar(colecao, id, data.dados, data.atualizado_em);  // o que o banco gravou: as regras de lá podem ter acertado algo
+      obj[_DE] = { id, cru: data.dados };
+      return;
+    }
+    const como = d => { const o = this._montar(colecao, { id, dados: d }); return _limpo(o); };
+    const era = como(de.cru), esta = como(this._vivo(r)), quer = como(dados);
+    const chaves = [...new Set([...Object.keys(quer), ...Object.keys(era)])].filter(k =>
+      !_igual(quer[k], era[k]) && !_igual(quer[k], esta[k]) && !(foto && _vazio(quer[k]) && _vazio(era[k])));
+    if (!chaves.length) return;
+    const so = d => Object.fromEntries(chaves.filter(k => k in d).map(k => [k, d[k]]));
+    const g = { chaves, antes: so(de.cru), depois: so(dados) };
+    r.pend.push(g);
+    obj[_DE] = this._refazer(colecao, id)[_DE];   // dois cliques seguidos: o segundo já parte do primeiro
+    const minha = (r.fila || Promise.resolve()).then(() => this._mandar(colecao, id, r, g, !!foto));
+    r.fila = minha.catch(() => {});               // uma por vez, na ordem dos cliques
+    await minha;
+    if (foto && this._fotos[chave] === foto) this.fotografar(colecao, id);
+  },
+
+  async _mandar(colecao, id, r, g, perguntar) {
+    for (const t of r.trocas) if (g.chaves.includes(t.k) && _igual(g.antes[t.k], t.de)) {   // o que eu supunha da gravação anterior saiu diferente
+      if (t.para === undefined) delete g.antes[t.k]; else g.antes[t.k] = t.para;
+    }
+    let data, error;
+    try {
+      ({ data, error } = await _sb().rpc('gravar_junto', { p_tabela: _TABELA[colecao], p_registro: id, p_chaves: g.chaves, p_antes: g.antes, p_depois: g.depois, p_forcar: !!g.forcar }));
+    } catch (e) { error = e; }
+    r.pend = r.pend.filter(x => x !== g);
+    const ficou = error ? g.antes : data.dados;
+    r.trocas = r.pend.length ? [...r.trocas, ...g.chaves.filter(k => !_igual(ficou[k], g.depois[k])).map(k => ({ k, de: g.depois[k], para: ficou[k] }))] : [];
+    if (!error) return this._reg[colecao].get(id) === r && this._aplicar(colecao, id, data.dados, data.em);   // se foi excluído enquanto isso, não ressuscita
+    if (error.code === 'RC404') this._aplicar(colecao, id, null);
+    if (error.code === 'RC409') {
+      const c = JSON.parse(error.details);
+      this._aplicar(colecao, id, c.dados, c.em);
+      const t = this._briga(colecao, c, g);
+      if (perguntar && window.confirm(t.pergunta)) {
+        g.forcar = true;
+        r.pend.unshift(g);
+        this._refazer(colecao, id);
+        return this._mandar(colecao, id, r, g, false);
+      }
+      this._onUpdate(_LISTA_DA[colecao][2]);
+      throw new Error(perguntar ? 'nada foi gravado, ficou o de ' + t.quem + '. O que você digitou continua aqui.' : t.aviso);
+    }
+    if (this._reg[colecao].has(id)) { this._refazer(colecao, id); this._onUpdate(_LISTA_DA[colecao][2]); }   // a tela volta a mostrar o que está gravado
+    _erro(error, 'gravar ' + colecao);
+  },
+
+  _briga(colecao, c, g) {
+    const H = window.RCM_HIST, t = _TABELA[colecao], eu = (window.RCM_ENTRAR.usuario || {}).nome;
+    const quem = !c.quem ? 'outra pessoa' : c.quem === eu ? 'você, em outra janela' : /^rob/.test(c.quem) ? 'o robô' : c.quem;
+    const hora = c.quando ? ' às ' + new Date(c.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    const nome = k => H ? H.nome(t, k) : k, valor = (k, v) => H ? H.valor(t, k, v) : String(v ?? '');
+    const Quem = quem[0].toUpperCase() + quem.slice(1);
+    return { quem,
+      aviso: `${Quem} mudou isto${hora} (${c.campos.map(nome).join(', ')}) e a sua mudança não entrou. A tela já mostra como ficou: confira e faça de novo.`,
+      pergunta: `${Quem} mudou isto${hora}, enquanto você editava.\n\n` + c.campos.slice(0, 6).map(k => `${nome(k)}\n   está: ${valor(k, c.dados[k])}\n   você pôs: ${valor(k, g.depois[k])}`).join('\n')
+        + '\n\nOK = fica o que você pôs.\nCancelar = não grava nada, e o que você digitou continua na tela.' };
+  },
+
+  async _mesclar(colecao, id, parcial, foto) {
+    const atual = this[_LISTA_DA[colecao][1]].find(x => x.id === id);
+    if (!atual) throw new Error('Este registro não existe mais. Aperte F5 e confira.');
+    await this._gravar(colecao, { ...atual, ...parcial }, foto);
   },
 
   async _apagar(colecao, id) {
@@ -228,26 +357,63 @@ const Storage = {
     this._aplicar(colecao, id, null);
   },
 
+  // ── De uma vez só, no banco (cinco_2612.sql) ─────────────
+  _veio(tabela, l) { if (l) this._aplicar(_COLECAO_DA_TABELA[tabela], l.id, l.dados, l.em); },
+
+  // Pedido importado: pedido, comissão e montagem. substitui = o id do que sai.
+  async importarPedido(pedido, substitui, montagem) {
+    const r = await _sb().rpc('pedido_importar', { p: JSON.parse(JSON.stringify(pedido)), p_substituir: substitui || null, p_montagem: montagem || null });
+    _erro(r.error, 'importar pedido');
+    if (substitui) this._saiuPedido(substitui);
+    this._veio('pedidos', r.data.pedido); this._veio('comissoes_vendas', r.data.comissao); this._veio('tarefas', r.data.tarefa);
+  },
+  // A baixa e o lançamento no banco (ou no fornecedor). b.id é dado aqui: se a resposta se perder e a pessoa clicar de novo, o banco reconhece.
+  async baixarPedido(id, b) {
+    const { data, error } = await _sb().rpc('pedido_baixar', { p_pedido: id, p: b });
+    _erro(error, 'dar baixa');
+    if (data.lancamento) this._veio(data.lancamento.tabela, data.lancamento);
+    this._veio('pedidos', data.pedido);
+    return data;
+  },
+  async tirarBaixa(id, baixa) {
+    const { data, error } = await _sb().rpc('pedido_tirar_baixa', { p_pedido: id, p_baixa: baixa });
+    _erro(error, 'excluir baixa');
+    for (const [tabela, qual] of Object.entries(data.tirou)) if (qual) this._aplicar(_COLECAO_DA_TABELA[tabela], qual, null);
+    this._veio('pedidos', data.pedido);
+  },
+  async desfazerHistorico(linha) {
+    const { data, error } = await _sb().rpc('historico_desfazer', { p_id: linha });
+    _erro(error, 'desfazer');
+    this._veio(data.tabela, data);
+    if (data.voltou && ['pedidos', 'ordens_servico'].includes(data.tabela)) await this._carregar(['comissoesVendas', 'comissoesAssistencias', 'tarefas']);   // o que voltou junto
+    return data;
+  },
+  // A comissão ligada sai no banco junto com o pedido ou a OS; aqui, some da tela sem esperar o aviso.
+  _saiuPedido(id) {
+    this._vendas.filter(v => v.pedidoId === id).forEach(v => this._aplicar('comissoesVendas', v.id, null));
+    this._aplicar('pedidos', id, null);
+  },
+
   // ── Pedidos ──────────────────────────────────────────────
   getPedidos() { return this._pedidos; },
   getPedido(id) { return this._pedidos.find(p => p.id === id) || null; },
-  async savePedido(pedido) { await this._gravar('pedidos', pedido); },
-  async deletePedido(id) { await this._apagar('pedidos', id); },
+  async savePedido(pedido, foto) { await this._gravar('pedidos', pedido, foto); },
+  async deletePedido(id) { await this._apagar('pedidos', id); this._saiuPedido(id); },
 
   // ── Tarefas ──────────────────────────────────────────────
   getTarefas() { return this._tarefas; },
-  async saveTarefa(tarefa) { await this._gravar('tarefas', tarefa); },
+  async saveTarefa(tarefa, foto) { await this._gravar('tarefas', tarefa, foto); },
   async deleteTarefa(id) { await this._apagar('tarefas', id); },
 
   // ── Estoque de Usados ────────────────────────────────────
   getEstoqueUsados() { return this._estoque; },
-  async saveEstoqueUsado(item) { await this._gravar('estoqueUsados', item); },
+  async saveEstoqueUsado(item, foto) { await this._gravar('estoqueUsados', item, foto); },
   async deleteEstoqueUsado(id) { await this._apagar('estoqueUsados', id); },
 
   // ── CRM ──────────────────────────────────────────────────
   getClientes() { return this._clientes; },
   getCliente(id) { return this._clientes.find(c => c.id === id) || null; },
-  async saveCliente(cliente) { await this._gravar('clientesCRM', cliente); },
+  async saveCliente(cliente, foto) { await this._gravar('clientesCRM', cliente, foto); },
   async deleteCliente(id) { await this._apagar('clientesCRM', id); },
 
   // ── Exportar JSON (lê da memória local) ──────────────────
@@ -295,7 +461,7 @@ const Storage = {
         if (n.nfEmitida !== true && n.nfEmitida !== false) { n.nfEmitida = false; mudou = true; }
         return n;
       });
-      if (mudou) await this._mesclar('pedidos', p.id, { itens });
+      if (mudou) await this._mesclar('pedidos', p.id, { itens }).catch(_jaMexeram);
     }
   },
 
@@ -312,37 +478,40 @@ const Storage = {
           for (let i = 0; i < qtd; i++) expandidos.push({ ...it, quantidade: 1, valorUnitario: valorUnit, valorTotal: valorUnit });
         }
       }
-      await this._mesclar('pedidos', p.id, { itens: expandidos });
+      await this._mesclar('pedidos', p.id, { itens: expandidos }).catch(_jaMexeram);
     }
   },
 
   // ── Comissões ────────────────────────────────────────────
   getVendas() { return this._vendas; },
-  async saveVenda(venda) { await this._gravar('comissoesVendas', venda); },
+  async saveVenda(venda, foto) { await this._gravar('comissoesVendas', venda, foto); },
   async deleteVenda(id) { await this._apagar('comissoesVendas', id); },
-  async updateVenda(id, data) { await this._mesclar('comissoesVendas', id, data); },
+  async updateVenda(id, data, foto) { await this._mesclar('comissoesVendas', id, data, foto); },
 
   getAssistencias() { return this._assistencias; },
-  async saveAssistencia(item) { await this._gravar('comissoesAssistencias', item); },
+  async saveAssistencia(item, foto) { await this._gravar('comissoesAssistencias', item, foto); },
   async deleteAssistencia(id) { await this._apagar('comissoesAssistencias', id); },
-  async updateAssistencia(id, data) { await this._mesclar('comissoesAssistencias', id, data); },
+  async updateAssistencia(id, data, foto) { await this._mesclar('comissoesAssistencias', id, data, foto); },
 
   getMontagens() { return this._montagens; },
-  async saveMontagem(item) { await this._gravar('comissoesMontagens', item); },
+  async saveMontagem(item, foto) { await this._gravar('comissoesMontagens', item, foto); },
   async deleteMontagem(id) { await this._apagar('comissoesMontagens', id); },
-  async updateMontagem(id, data) { await this._mesclar('comissoesMontagens', id, data); },
+  async updateMontagem(id, data, foto) { await this._mesclar('comissoesMontagens', id, data, foto); },
 
   // ── Ordens de Serviço ────────────────────────────────────
   getOrdensServico() { return this._ordensServico; },
   getOrdemServico(id) { return this._ordensServico.find(o => o.id === id) || null; },
-  async saveOrdemServico(os) { await this._gravar('ordensServico', os); },
-  async deleteOrdemServico(id) { await this._apagar('ordensServico', id); },
+  async saveOrdemServico(os, foto) { await this._gravar('ordensServico', os, foto); },
+  async deleteOrdemServico(id) {
+    await this._apagar('ordensServico', id);
+    this._assistencias.filter(a => a.osId === id).forEach(a => this._aplicar('comissoesAssistencias', a.id, null));   // saiu no banco junto com a OS
+  },
 
   // ── Fornecedores ─────────────────────────────────────────
   getFornecedores() { return this._fornecedores; },
-  async saveFornecedor(item) { await this._gravar('fornecedores', item); },
+  async saveFornecedor(item, foto) { await this._gravar('fornecedores', item, foto); },
   async deleteFornecedor(id) { await this._apagar('fornecedores', id); },
-  async updateFornecedor(id, data) { await this._mesclar('fornecedores', id, data); },
+  async updateFornecedor(id, data, foto) { await this._mesclar('fornecedores', id, data, foto); },
 
   // ── Estoque de Produtos ──────────────────────────────────
   getEstoqueProdutos() { return this._estoqueProdutos; },
@@ -350,19 +519,19 @@ const Storage = {
     const cod = (codigo || '').trim().toUpperCase();
     return this._estoqueProdutos.find(p => (p.codigo || '').toUpperCase() === cod) || null;
   },
-  async saveEstoqueProduto(produto) { await this._gravar('estoqueProdutos', produto); },
+  async saveEstoqueProduto(produto, foto) { await this._gravar('estoqueProdutos', produto, foto); },
   async deleteEstoqueProduto(id) { await this._apagar('estoqueProdutos', id); },
 
   // ── Máquinas ─────────────────────────────────────────────
   getMaquinas() { return this._maquinas; },
-  async saveMaquina(item) { await this._gravar('maquinas', item); },
-  async updateMaquina(id, data) { await this._mesclar('maquinas', id, data); },
+  async saveMaquina(item, foto) { await this._gravar('maquinas', item, foto); },
+  async updateMaquina(id, data, foto) { await this._mesclar('maquinas', id, data, foto); },
   async deleteMaquina(id) { await this._apagar('maquinas', id); },
 
   // ── Locações ─────────────────────────────────────────────
   getLocacoes() { return this._locacoes; },
   getLocacao(id) { return this._locacoes.find(l => l.id === id) || null; },
-  async saveLocacao(locacao) { await this._gravar('locacoes', locacao); },
+  async saveLocacao(locacao, foto) { await this._gravar('locacoes', locacao, foto); },
   async deleteLocacao(id) { await this._apagar('locacoes', id); },
 
   // ── Balanços (lidos na hora, não ficam na memória; o id é o mês, ex. 2026-10) ──
@@ -388,32 +557,32 @@ const Storage = {
   // ── Financeiro ───────────────────────────────────────────
   getFinContas() { return this._finContas; },
   getFinConta(id) { return this._finContas.find(c => c.id === id) || null; },
-  async saveFinConta(item) { await this._gravar('finContas', item); },
+  async saveFinConta(item, foto) { await this._gravar('finContas', item, foto); },
   async deleteFinConta(id) { await this._apagar('finContas', id); },
 
   getFinBeneficiarios() { return this._finBeneficiarios; },
   getFinBeneficiario(id) { return this._finBeneficiarios.find(b => b.id === id) || null; },
-  async saveFinBeneficiario(item) { await this._gravar('finBeneficiarios', item); },
+  async saveFinBeneficiario(item, foto) { await this._gravar('finBeneficiarios', item, foto); },
   async deleteFinBeneficiario(id) { await this._apagar('finBeneficiarios', id); },
 
   getFinPlanoContas() { return this._finPlanoContas; },
   getFinCategoria(id) { return this._finPlanoContas.find(c => c.id === id) || null; },
-  async saveFinCategoria(item) { await this._gravar('finPlanoContas', item); },
+  async saveFinCategoria(item, foto) { await this._gravar('finPlanoContas', item, foto); },
   async deleteFinCategoria(id) { await this._apagar('finPlanoContas', id); },
 
   getFinTransacoes() { return this._finTransacoes; },
   getFinTransacao(id) { return this._finTransacoes.find(t => t.id === id) || null; },
-  async saveFinTransacao(item) { await this._gravar('finTransacoes', item); },
+  async saveFinTransacao(item, foto) { await this._gravar('finTransacoes', item, foto); },
   async deleteFinTransacao(id) { await this._apagar('finTransacoes', id); },
 
   getFinContasPagar() { return this._finContasPagar; },
   getFinContaPagar(id) { return this._finContasPagar.find(c => c.id === id) || null; },
-  async saveFinContaPagar(item) { await this._gravar('finContasPagar', item); },
+  async saveFinContaPagar(item, foto) { await this._gravar('finContasPagar', item, foto); },
   async deleteFinContaPagar(id) { await this._apagar('finContasPagar', id); },
 
   getFinContasReceber() { return this._finContasReceber; },
   getFinContaReceber(id) { return this._finContasReceber.find(c => c.id === id) || null; },
-  async saveFinContaReceber(item) { await this._gravar('finContasReceber', item); },
+  async saveFinContaReceber(item, foto) { await this._gravar('finContasReceber', item, foto); },
   async deleteFinContaReceber(id) { await this._apagar('finContasReceber', id); },
 
   // Igual ao do Firebase: 20 letras e números, gerado no navegador (não precisa do banco).

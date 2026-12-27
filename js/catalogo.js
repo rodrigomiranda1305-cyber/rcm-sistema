@@ -49,7 +49,7 @@
   const limpo = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 
   async function contados(texto) {  // os que já têm estoque contado (o texto filtra aqui mesmo)
-    const l = await RCM.q(RCM.sb().from('produtos').select('*').not('estoque', 'is', null).order('nome').limit(1000));
+    const l = await RCM.todos(() => RCM.sb().from('produtos').select('*').not('estoque', 'is', null).order('nome').order('codigo'));
     const palavras = limpo(texto).split(/\s+/).filter(Boolean);
     return l.filter(p => { const t = limpo([p.codigo, p.nome, p.referencia, p.marca, p.apelidos].join(' ')); return palavras.every(w => t.includes(w)); });
   }
@@ -209,6 +209,7 @@
     box.insertAdjacentHTML('beforeend', corLinha({ padrao: !box.children.length }));
   }
 
+  let aberto = {};   // como o item estava quando a janela abriu
   async function editar(codigo, cat) {
     aoSalvar = null;
     try {
@@ -218,6 +219,7 @@
         p = await RCM.q(RCM.sb().from('produtos').select('*').eq('codigo', codigo).single());
         cores = await RCM.q(RCM.sb().from('produto_cores').select('*').eq('produto', codigo).eq('ativo', true).order('padrao', { ascending: false }));
       }
+      aberto = p;
       const novo = !codigo;
       const corpo = `
         ${novo ? `
@@ -258,7 +260,7 @@
   function esquecerFornecedores() { fornNomes = null; }
   async function listaFornecedores() {
     try {
-      if (!fornNomes) fornNomes = (await RCM.q(RCM.sb().from('fornecedores_cadastro').select('nome').eq('ativo', true).in('tipo', ['produto', 'marca']).order('nome').limit(2000))).map(f => f.nome);
+      if (!fornNomes) fornNomes = (await RCM.todos(() => RCM.sb().from('fornecedores_cadastro').select('nome').eq('ativo', true).in('tipo', ['produto', 'marca']).order('nome').order('codigo'))).map(f => f.nome);
       const dl = document.getElementById('ctl-forn');
       if (dl) dl.innerHTML = fornNomes.map(n => `<option value="${RCM.esc(n)}">`).join('');
     } catch (e) { /* sem a lista o campo continua de digitar */ }
@@ -462,7 +464,7 @@
       if (reg.ncm && RCM.so(reg.ncm).length !== 8) throw new Error('O NCM tem 8 números.');
       let cod = codigo;
       if (codigo) {
-        await RCM.q(RCM.sb().from('produtos').update(reg).eq('codigo', codigo));
+        await RCM.mudar('produtos', 'codigo', codigo, reg, aberto);
       } else {
         if (reg.codigo_syndata) { reg.codigo = reg.codigo_syndata; reg.origem = 'syndata'; }
         const r = await RCM.q(RCM.sb().from('produtos').insert(reg).select('codigo').single());

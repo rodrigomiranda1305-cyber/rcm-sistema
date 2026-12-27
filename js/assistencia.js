@@ -88,10 +88,10 @@
   // ── Ler e avisar ───────────────────────────────────────────────────────────
   function carregar() {
     if (lendo) return lendo;
-    const ler = (tabela, consulta) => RCM_ACESSO.ve(tabela) ? RCM.q(consulta()) : Promise.resolve([]);
+    const ler = (tabela, consulta) => RCM_ACESSO.ve(tabela) ? RCM.todos(consulta) : Promise.resolve([]);
     lendo = Promise.all([
-      ler('garantias', () => sb().from('garantias').select('id, os, cliente, o_que, quem_paga, onde, passo, passo_dia, situacao, aberta_em, resolvida_em').order('aberta_em', { ascending: false })),
-      ler('nfse_notas', () => sb().from('nfse_notas').select('chave, numero, serie, emitida_em, tomador_doc, tomador, valor, descricao, situacao, os, ligada, lida_em').order('emitida_em', { ascending: false })),
+      ler('garantias', () => sb().from('garantias').select('id, os, cliente, o_que, quem_paga, onde, passo, passo_dia, situacao, aberta_em, resolvida_em').order('aberta_em', { ascending: false }).order('id')),
+      ler('nfse_notas', () => sb().from('nfse_notas').select('chave, numero, serie, emitida_em, tomador_doc, tomador, valor, descricao, situacao, os, ligada, lida_em').order('emitida_em', { ascending: false }).order('chave')),
     ]).then(([a, b]) => { garantias = a; notas = b; naoLeu = false; }, () => { naoLeu = true; })
       .finally(() => { lidoEm = Date.now(); lendo = null; });
     return lendo;
@@ -356,7 +356,7 @@
     if (['concluido', 'cancelado'].includes(etapa(o)) || !RCM_ACESSO.pode('mudar', 'ordens_servico')) return o.onde && etapa(o) !== 'cancelado' ? cx('Onde está', caixa(linha(esc(frase(o.onde)), ''))) : '';
     const id = esc(o.id);
     return cx('Onde está e o que falta', `<div class="ct-lst as-campos">
-      <div class="ct-chips ct-chips-op">${lugares().map(t => `<button type="button" aria-pressed="${o.onde === t}" onclick="RCM_ASSIST.onde('${id}', this.textContent)">${esc(t)}</button>`).join('')}</div>
+      <div class="ct-chips ct-chips-op">${lugares().map(t => `<button type="button" aria-pressed="${o.onde === t}" onclick="RCM_ASSIST.onde('${id}', this.textContent, this.getAttribute('aria-pressed') === 'true')">${esc(t)}</button>`).join('')}</div>
       <input class="ct-in" aria-label="Outro lugar" placeholder="Outro lugar: com o Cícero, no Hugo" maxlength="80" onchange="RCM_ASSIST.onde('${id}', this.value)">
       <input class="ct-in" aria-label="O que falta" placeholder="O que falta: chegar a placa, marcar o dia" maxlength="120" value="${esc(o.falta || '')}" onchange="RCM_ASSIST.guardar('${id}', { falta: this.value.trim().replace(/^falta\\s+/i, '') || null })"></div>`);
   }
@@ -391,6 +391,7 @@
         <button class="btn-secondary" onclick="RCM_OS.pdf('${id}')">Ver PDF</button>
         <button class="btn-secondary" onclick="${o.origem === 'sistema' ? 'RCM_OS.abrir' : 'habilitarEdicaoOS'}('${id}')">Editar</button>
         ${RCM_PED.botaoSyndata(o)}
+        ${RCM_HIST.botao('ordens_servico', id, 'ct-lk')}
         <button class="ct-lk as-apaga" onclick="deletarOS('${id}')">excluir</button></div>
       <div class="as-dois"><div>
         ${['orcamento', 'cancelado'].includes(e) ? '' : RCM_CONTAS.bloco()}
@@ -406,9 +407,9 @@
   async function guardar(id, campos) {
     if (await tentar(async () => { await Storage._mesclar('ordensServico', id, campos); return true; })) { RCM.toast('Guardado.', 'success'); if (document.activeElement) document.activeElement.blur(); redesenhar(); }
   }
-  function onde(id, texto) {   // clicar no que já está marcado desmarca
-    const t = texto.trim().replace(/^est[áa]\s+/i, ''), o = Storage.getOrdemServico(id);
-    if (o && t) guardar(id, { onde: o.onde === t ? null : t });
+  function onde(id, texto, marcado) {   // clicar no que já está marcado (na tela: dois cliques seguidos marcam, não desmarcam) desmarca
+    const t = texto.trim().replace(/^est[áa]\s+/i, '');
+    if (t && Storage.getOrdemServico(id)) guardar(id, { onde: marcado ? null : t });
   }
   async function anotar(id, form) {
     const t = form.elements.t.value.trim();

@@ -54,7 +54,7 @@
 
   async function carregar() {
     try {
-      todos = await RCM.q(RCM.sb().from('fornecedores_lista').select('*').order('nome').limit(5000));
+      todos = await RCM.todos(() => RCM.sb().from('fornecedores_lista').select('*').order('nome').order('codigo'));
       botoes(); mostrar();
     } catch (e) { el('forn-info').textContent = 'Erro: ' + e.message; }
   }
@@ -98,9 +98,11 @@
     }).join('') : `<tr><td colspan="${cols}" class="empty-state">${buscando ? 'Nenhum fornecedor com esse texto.' : 'Nenhum fornecedor neste tipo.'}</td></tr>`;
   }
 
+  let aberto = {};   // como o fornecedor estava quando a janela abriu
   function editar(codigo) {
     const f = codigo ? todos.find(x => x.codigo === codigo) : { ativo: true, tipo: tipo && tipo !== 'conferir' ? tipo : 'produto' };
     if (!f) return;
+    aberto = f;
     const c = RCM.campo;
     const info = [];
     if (codigo) {
@@ -174,7 +176,7 @@
       if (d.documento && ![11, 14].includes(RCM.so(d.documento).length)) throw new Error('O CNPJ tem 14 números (CPF, 11).');
       d.conferir = false;  // ele abriu, olhou e salvou: está conferido
       if (codigo) {
-        await RCM.q(RCM.sb().from('fornecedores_cadastro').update(d).eq('codigo', codigo));
+        await RCM.mudar('fornecedores_cadastro', 'codigo', codigo, d, aberto);
         const antes = form.dataset.nome;
         if (antes && antes !== d.nome)  // mudou o nome: os produtos dele acompanham
           await RCM.q(RCM.sb().from('produtos').update({ marca: d.nome }).ilike('marca', antes.replace(/[%_\\]/g, '\\$&')));

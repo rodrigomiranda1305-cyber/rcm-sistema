@@ -36,9 +36,8 @@
     if (!el('ne-lista')) return;
     const s = el('ne-sit').value;
     try {
-      let q = RCM.sb().from('notas_entrada').select('chave, numero, serie, emitente_nome, emitente_uf, emissao, valor, situacao, tipo, data_entrada, cancelada, motivo').order('emissao', { ascending: false }).limit(1000);
-      if (s) q = q.eq('situacao', s);
-      lista = await RCM.q(q);
+      const monta = () => { const q = RCM.sb().from('notas_entrada').select('chave, numero, serie, emitente_nome, emitente_uf, emissao, valor, situacao, tipo, data_entrada, cancelada, motivo').order('emissao', { ascending: false }).order('chave'); return s ? q.eq('situacao', s) : q; };
+      lista = await RCM.todos(monta);
       mostrar();
     } catch (e) { el('ne-lista').innerHTML = `<tr><td colspan="6">Erro: ${esc(e.message)}</td></tr>`; }
   }

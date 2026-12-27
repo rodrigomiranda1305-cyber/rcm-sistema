@@ -49,9 +49,9 @@
     el('orc-filtros').innerHTML = [['abertos', 'Em aberto'], ['aprovados', 'Aprovados'], ['todos', 'Todos']].map(([k, n]) =>
       `<button class="${filtro === k ? 'btn-primary' : 'btn-secondary'}" onclick="RCM_ORC.filtrar('${k}')">${n}</button>`).join('');
     try {
-      const todos = await RCM.q(RCM.sb().from('orcamentos')
+      const todos = await RCM.todos(() => RCM.sb().from('orcamentos')
         .select('numero, codigo, situacao, total, cliente, cliente_nome, enviado_em, criado_em, atualizado_em, validade, clientes(nome, cidade, uf), funcionarios(nome)')
-        .order('numero', { ascending: false }).limit(300));
+        .order('numero', { ascending: false }));
       cards(todos);
       const txt = RCM.so(el('orc-busca').value) ? null : el('orc-busca').value.trim().toLowerCase();
       const num = RCM.so(el('orc-busca').value);
@@ -94,12 +94,12 @@
   function nomeCli(o) { return (o.clientes && o.clientes.nome) || o.cliente_nome || 'CONSUMIDOR FINAL'; }
 
   function cards(todos) {
-    const mes = new Date().toISOString().slice(0, 7);
+    const mes = RCM.hoje().slice(0, 7), mesDe = iso => iso ? RCM.dia(iso).slice(0, 7) : '';
     const soma = l => l.reduce((s, o) => s + (Number(o.total) || 0), 0);
     const rasc = todos.filter(o => o.situacao === 'rascunho');
     const env = todos.filter(o => o.situacao === 'enviado');
     const sem = env.filter(o => o.enviado_em && (Date.now() - new Date(o.enviado_em)) / 864e5 >= 2);
-    const apr = todos.filter(o => ['aprovado', 'virou_pedido'].includes(o.situacao) && (o.atualizado_em || '').slice(0, 7) === mes);
+    const apr = todos.filter(o => ['aprovado', 'virou_pedido'].includes(o.situacao) && mesDe(o.atualizado_em) === mes);
     const card = (t, v, s) => `<div style="flex:1;min-width:150px;border:1px solid var(--border,#e5e5e5);border-radius:10px;padding:10px 14px">
       <div style="font-size:12px;color:var(--text-light)">${t}</div><div style="font-size:20px;font-weight:700">${v}</div><div style="font-size:12px;color:var(--text-light)">${s}</div></div>`;
     el('orc-cards').innerHTML = card('Rascunhos', rasc.length, RCM.moeda(soma(rasc))) + card('Enviados', env.length, RCM.moeda(soma(env)))

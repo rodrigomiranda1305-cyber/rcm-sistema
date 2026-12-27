@@ -1,0 +1,28 @@
+/* historico.css — aba Histórico e a janela Histórico do pedido e da OS (26/12/2026) */
+.hi-nota { margin: -10px 0 18px; color: var(--text-light); }
+.hi-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.hi-filtros .search-input { flex: 1 1 260px; max-width: 420px; }
+.hi-filtros select { padding: 10px 12px; border: 1px solid var(--border-dark); border-radius: 10px; background: #fff; font: inherit; }
+.hi-filtros .ct-seg button { padding: 8px 16px; }
+.hi-dia { margin: 22px 0 4px; font-size: 14px; font-weight: 600; color: var(--text-light); }
+.hi-dia::first-letter { text-transform: uppercase; }
+.hi-linha { display: grid; grid-template-columns: 48px 1fr auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.hi-linha time { color: var(--text-light); font-variant-numeric: tabular-nums; padding-top: 1px; }
+.hi-linha p { margin: 0; overflow-wrap: anywhere; }
+.hi-linha small { display: block; margin-top: 3px; font-size: 13px; color: var(--text-light); overflow-wrap: anywhere; }
+.hi-linha small b { font-weight: 600; color: var(--text); }
+.hi-linha .btn-secondary { white-space: nowrap; }
+.hi-saiu p { color: #991b1b; }
+.hi-saiu p strong { color: var(--text); }
+.hi-porque { font-style: normal; }
+.hi-abre { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #b6b6bd; cursor: pointer; }
+.hi-abre:hover { text-decoration-color: currentColor; }
+.hi-mais { display: block; margin: 18px auto; }
+@media (max-width: 640px) {
+  .hi-filtros .search-input { flex-basis: 100%; max-width: none; }
+  .hi-filtros select { flex: 1 1 40%; min-width: 0; }
+  .hi-filtros .ct-seg { width: 100%; }
+  .hi-filtros .ct-seg button { flex: 1; }
+  .hi-linha { grid-template-columns: 44px 1fr; }
+  .hi-linha .btn-secondary { grid-column: 2; justify-self: start; }
+}

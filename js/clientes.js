@@ -108,9 +108,11 @@
     return r;
   }
 
+  let aberto = {};   // como o cliente estava quando a janela abriu
   async function ficha(codigo) {
     try {
       const c = await RCM.q(RCM.sb().from('clientes').select(CAMPOS).eq('codigo', codigo).single());
+      aberto = c;
       const contatos = await RCM.q(RCM.sb().from('cliente_contatos').select('*').eq('cliente', codigo).order('principal', { ascending: false }));
       const fila = (await RCM.fila('cliente_para_syndata', [codigo]))[String(codigo)];
       const origem = { syndata: 'veio do Syndata', cnpj: 'cadastrado pelo CNPJ', manual: 'cadastrado à mão', whatsapp: 'cadastrado pelo WhatsApp', robo: 'cadastrado por robô' }[c.origem] || c.origem;
@@ -151,7 +153,7 @@
   async function salvar(codigo) {
     try {
       const d = limpar(RCM.ler(document.getElementById('cli-form')));
-      await RCM.q(RCM.sb().from('clientes').update(d).eq('codigo', codigo));
+      await RCM.mudar('clientes', 'codigo', codigo, d, aberto);
       RCM.toast('Cliente ' + codigo + ' salvo', 'success');
       fecharModal();
       RCM_FICHA.atualizar();

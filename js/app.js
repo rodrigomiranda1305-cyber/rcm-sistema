@@ -791,12 +791,9 @@ async function desfazerNF(id) {
 async function deletarPedido(id) {
   const p = Storage.getPedido(id);
   if (!p) return;
-  if (!confirmar(`Excluir permanentemente o pedido #${p.numeroPedido || id}?\n${RCM_PED.avisoExcluir(p)}Esta ação não pode ser desfeita.`)) return;
+  if (!confirmar(`Excluir permanentemente o pedido #${p.numeroPedido || id}?\n${RCM_PED.avisoExcluir(p)}Se precisar, dá para trazer de volta no Histórico.`)) return;
   try {
-    // Primeiro o pedido: se o banco recusar (robô levando ao Syndata), a comissão dele continua.
-    await Storage.deletePedido(id);
-    const vendaVinculada = Storage.getVendas().find(v => v.pedidoId === id);
-    if (vendaVinculada) await Storage.deleteVenda(vendaVinculada.id);
+    await Storage.deletePedido(id);   // a comissão dele sai junto, no banco
     mostrarToast('Pedido excluído.', 'warning');
     fecharModal();
     renderizarPedidos();
@@ -1193,6 +1190,7 @@ function verDetalhes(id) {
 
   const rodape = `
     <button class="btn-secondary" onclick="fecharModal()">Fechar</button>
+    ${RCM_HIST.botao('pedidos', p.id)}
     ${RCM_PED.botoes(p)}
     <button class="btn-edit" onclick="habilitarEdicaoPedido('${p.id}')">Editar Pedido</button>
     ${status !== 'entregue'
@@ -1234,6 +1232,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function habilitarEdicaoPedido(id) {
   const p = Storage.getPedido(id);
   if (!p) return;
+  Storage.fotografar('pedidos', id);
   editandoPedidoId = id;
   itensEdicaoTemp = (p.itens || []).map(it => ({ ...it }));
   // Desconto, frete ou acréscimo: a diferença entre o total do pedido e a soma dos itens. Vale para o total continuar certo.
@@ -1435,7 +1434,7 @@ async function salvarEdicaoPedido(id) {
   p.nfEmitida = calcularNFPedido(p);
 
   try {
-    await Storage.savePedido(p);
+    await Storage.savePedido(p, Storage.foto('pedidos', id));
 
     const agendarMontagem = document.getElementById('edit-agendar-montagem')?.checked;
     const dataMontagem    = document.getElementById('edit-data-montagem')?.value;
@@ -1688,14 +1687,6 @@ async function salvarPedido() {
   }
   if (existente) {
     if (!confirmar(`Já existe um pedido com número ${numero}. Deseja substituí-lo?`)) return;
-    try {
-      const vendaAntiga = Storage.getVendas().find(v => v.pedidoId === existente.id);
-      if (vendaAntiga) await Storage.deleteVenda(vendaAntiga.id);
-      await Storage.deletePedido(existente.id);
-    } catch (e) {
-      mostrarToast('Erro ao substituir pedido: ' + e.message, 'error');
-      return;
-    }
   }
 
   const itens = expandirItens(itensPedidoTemp.map(it => ({
@@ -1721,33 +1712,8 @@ async function salvarPedido() {
   };
 
   try {
-    await Storage.savePedido(pedido);
-    const mesAno = dataStr.substring(0, 7);
-    await Storage.saveVenda({
-      id: Storage.generateId(),
-      mesAno,
-      numeroPedido: numero,
-      cliente: cliNome,
-      data: dataStr,
-      valorVendas: pedido.valorTotal,
-      pedidoId: pedido.id,
-      dataCriacao: new Date().toISOString()
-    });
-
-    const agendarMontagem = document.getElementById('f-agendar-montagem')?.checked;
-    const dataMontagem    = document.getElementById('f-data-montagem')?.value;
-    if (agendarMontagem && dataMontagem) {
-      await Storage.saveTarefa({
-        id:          Storage.generateId(),
-        titulo:      `Montagem ${cliNome}`,
-        descricao:   `Pedido #${numero} — ${cliNome}`,
-        categoria:   'Montagem',
-        status:      'em_aberto',
-        responsavel: 'Augusto',
-        dataLimite:  dataMontagem,
-        dataCriacao: new Date().toISOString(),
-      });
-    }
+    const montagem = document.getElementById('f-agendar-montagem')?.checked && document.getElementById('f-data-montagem')?.value;
+    await Storage.importarPedido(pedido, existente && existente.id, montagem);   // pedido, comissão e montagem juntos: ou entra tudo, ou nada
 
     mostrarToast(`Pedido #${numero} salvo com sucesso!`, 'success');
     resetarUpload();
@@ -2033,11 +1999,9 @@ async function deletarOS(id) {
   const o = Storage.getOrdemServico(id);
   if (!o) return;
   if (o.nfse && o.nfse.numero) { mostrarToast(`Esta OS tem a NFS-e nº ${o.nfse.numero} e não pode ser excluída.`, 'error'); return; }
-  if (!confirmar(`Excluir permanentemente a OS #${o.numeroOS || id}?\n${RCM_PED.avisoExcluir(o)}Esta ação não pode ser desfeita.`)) return;
+  if (!confirmar(`Excluir permanentemente a OS #${o.numeroOS || id}?\n${RCM_PED.avisoExcluir(o)}Se precisar, dá para trazer de volta no Histórico.`)) return;
   try {
-    const assistVinculada = Storage.getAssistencias().find(a => a.osId === id);
-    await Storage.deleteOrdemServico(id);  // primeiro a OS: o banco pode recusar (robô levando ao Syndata), e aí a comissão fica
-    if (assistVinculada) await Storage.deleteAssistencia(assistVinculada.id);
+    await Storage.deleteOrdemServico(id);   // a comissão dela sai junto, no banco
     mostrarToast('OS excluída.', 'warning');
     fecharModal();
     if (paginaAtual === 'os') navegarPara('assistencia-tecnica'); else renderizarAssistenciaTecnica();
@@ -2075,6 +2039,7 @@ async function _sincronizarAssistenciaOS(o) {
 function habilitarEdicaoOS(id) {
   const o = Storage.getOrdemServico(id);
   if (!o) return;
+  Storage.fotografar('ordensServico', id);
   editandoOSId = id;
   itensEdicaoOSTemp = (o.itens || []).map(it => ({ ...it }));
 
@@ -2199,8 +2164,9 @@ function removerItemEdicaoOS(idx) {
 }
 
 async function salvarEdicaoOS(id) {
-  const o = Storage.getOrdemServico(id);
-  if (!o) return;
+  const atual = Storage.getOrdemServico(id);
+  if (!atual) return;
+  const o = JSON.parse(JSON.stringify(atual));  // cópia: se o banco recusar, a tela continua com a OS certa
 
   const totalItens  = itensEdicaoOSTemp.reduce((s, it) => s + (Number(it.valorTotal) || 0), 0);
   const valorManual = parseBR(document.getElementById('edit-os-valor-total')?.value || '');
@@ -2222,8 +2188,8 @@ async function salvarEdicaoOS(id) {
   o.tecnicos    = Array.from(document.querySelectorAll('input[name="edit-os-tec"]:checked')).map(cb => cb.value);
 
   try {
-    await Storage.saveOrdemServico(o);
-    await _sincronizarAssistenciaOS(o);
+    await Storage.saveOrdemServico(o, Storage.foto('ordensServico', id));
+    await _sincronizarAssistenciaOS(Storage.getOrdemServico(id));
     mostrarToast('OS atualizada com sucesso!', 'success');
     editandoOSId = null;
     itensEdicaoOSTemp = [];
@@ -2365,8 +2331,6 @@ async function salvarOS() {
   if (existente) {
     if (!confirmar(`Já existe uma OS com número ${numero}. Deseja substituí-la?`)) return;
     try {
-      const assistAntiga = Storage.getAssistencias().find(a => a.osId === existente.id);
-      if (assistAntiga) await Storage.deleteAssistencia(assistAntiga.id);
       await Storage.deleteOrdemServico(existente.id);
     } catch (e) {
       mostrarToast('Erro ao substituir OS: ' + e.message, 'error');
@@ -2489,6 +2453,7 @@ function badgeEstoqueStatus(status) {
 function abrirFormEstoque(id) {
   editandoEstoqueId = id || null;
   const item = id ? Storage.getEstoqueUsados().find(i => i.id === id) : null;
+  if (item) Storage.fotografar('estoqueUsados', id);
 
   const corpo = `
     <div class="form-grid" style="background:transparent;box-shadow:none;padding:0;margin:0">
@@ -2533,6 +2498,7 @@ async function salvarItemEstoque() {
     : null;
 
   const item = {
+    ...existente,
     id:           editandoEstoqueId || Storage.generateId(),
     descricao,
     status:       document.getElementById('est-f-status')?.value || 'pronto',
@@ -2542,7 +2508,7 @@ async function salvarItemEstoque() {
   };
 
   try {
-    await Storage.saveEstoqueUsado(item);
+    await Storage.saveEstoqueUsado(item, existente && Storage.foto('estoqueUsados', existente.id));
     mostrarToast(editandoEstoqueId ? 'Item atualizado!' : 'Item adicionado!', 'success');
     editandoEstoqueId = null;
     fecharModal();
@@ -2555,7 +2521,7 @@ async function salvarItemEstoque() {
 async function deletarItemEstoque(id) {
   const item = Storage.getEstoqueUsados().find(i => i.id === id);
   if (!item) return;
-  if (!confirmar(`Excluir permanentemente "${item.descricao}"?\nEsta ação não pode ser desfeita.`)) return;
+  if (!confirmar(`Excluir permanentemente "${item.descricao}"?\nSe precisar, dá para trazer de volta no Histórico.`)) return;
   try {
     await Storage.deleteEstoqueUsado(id);
     mostrarToast('Item excluído.', 'warning');
@@ -3170,6 +3136,7 @@ async function salvarInlineDataTarefa(id, novaData) {
 function verEditarTarefa(id) {
   const t = Storage.getTarefas().find(t => t.id === id);
   if (!t) return;
+  Storage.fotografar('tarefas', id);
 
   _subtarefasTemp = (t.subtarefas || []).map(s => ({ ...s }));
 
@@ -3324,7 +3291,7 @@ async function salvarEdicaoTarefa(id) {
   };
 
   try {
-    await Storage.saveTarefa(atualizado);
+    await Storage.saveTarefa(atualizado, Storage.foto('tarefas', id));
     mostrarToast('Tarefa atualizada!', 'success');
     fecharModal();
     renderizarTarefas();
@@ -3419,7 +3386,7 @@ async function salvarTarefa() {
 async function deletarTarefa(id) {
   const t = Storage.getTarefas().find(t => t.id === id);
   if (!t) return;
-  if (!confirmar(`Excluir permanentemente a tarefa "${t.titulo}"?\nEsta ação não pode ser desfeita.`)) return;
+  if (!confirmar(`Excluir permanentemente a tarefa "${t.titulo}"?\nSe precisar, dá para trazer de volta no Histórico.`)) return;
   try {
     await Storage.deleteTarefa(id);
     mostrarToast('Tarefa excluída.', 'warning');
@@ -4436,6 +4403,7 @@ async function salvarNovoClienteCRM() {
 function verEditarClienteCRM(id, semFoco = false) {
   const c = Storage.getCliente(id);
   if (!c) return;
+  Storage.fotografar('clientesCRM', id);
 
   const hoje = RCM.hoje();
   const opt = (val, label, sel) =>
@@ -4770,7 +4738,7 @@ async function salvarEdicaoClienteCRM(id) {
   };
 
   try {
-    await Storage.saveCliente(atualizado);
+    await Storage.saveCliente(atualizado, Storage.foto('clientesCRM', id));
     mostrarToast('Cliente atualizado com sucesso!', 'success');
     fecharModal();
   } catch (e) {
@@ -4781,7 +4749,7 @@ async function salvarEdicaoClienteCRM(id) {
 async function deletarClienteCRM(id) {
   const c = Storage.getCliente(id);
   if (!c) return;
-  if (!confirmar(`Excluir permanentemente o cliente "${c.nome}"?\nEsta ação não pode ser desfeita.`)) return;
+  if (!confirmar(`Excluir permanentemente o cliente "${c.nome}"?\nSe precisar, dá para trazer de volta no Histórico.`)) return;
   try {
     await Storage.deleteCliente(id);
     mostrarToast('Cliente excluído.', 'warning');
@@ -5207,11 +5175,11 @@ async function salvarMontagemComissao() {
 
 async function deletarVendaComissao(id) {
   const venda = Storage.getVendas().find(v => v.id === id);
-  if (venda && venda.pedidoId) {
+  if (venda && venda.pedidoId && Storage.getPedido(venda.pedidoId)) {
     mostrarToast('Lançamento automático — para removê-lo, exclua o pedido correspondente.', 'warning');
     return;
   }
-  if (!confirmar('Excluir este lançamento de vendas? Esta ação não pode ser desfeita.')) return;
+  if (!confirmar('Excluir este lançamento de vendas? Se precisar, dá para trazer de volta no Histórico.')) return;
   try {
     await Storage.deleteVenda(id);
     mostrarToast('Lançamento excluído.', 'warning');
@@ -5221,11 +5189,11 @@ async function deletarVendaComissao(id) {
 
 async function deletarAssistenciaComissao(id) {
   const assist = Storage.getAssistencias().find(a => a.id === id);
-  if (assist && assist.osId) {
+  if (assist && assist.osId && Storage.getOrdemServico(assist.osId)) {
     mostrarToast('Lançamento automático — para removê-lo, exclua a OS correspondente na aba Assistência Técnica.', 'warning');
     return;
   }
-  if (!confirmar('Excluir esta OS de assistência? Esta ação não pode ser desfeita.')) return;
+  if (!confirmar('Excluir esta OS de assistência? Se precisar, dá para trazer de volta no Histórico.')) return;
   try {
     await Storage.deleteAssistencia(id);
     mostrarToast('OS excluída.', 'warning');
@@ -5234,7 +5202,7 @@ async function deletarAssistenciaComissao(id) {
 }
 
 async function deletarMontagemComissao(id) {
-  if (!confirmar('Excluir esta montagem? Esta ação não pode ser desfeita.')) return;
+  if (!confirmar('Excluir esta montagem? Se precisar, dá para trazer de volta no Histórico.')) return;
   try {
     await Storage.deleteMontagem(id);
     mostrarToast('Montagem excluída.', 'warning');
@@ -5248,6 +5216,7 @@ function abrirEditarVenda(id) {
   const v = Storage.getVendas().find(x => x.id === id);
   if (!v) return;
   document.getElementById('edit-venda-id').value = id;
+  Storage.fotografar('comissoesVendas', id);
   setVal('edit-venda-data', v.data || '');
   setVal('edit-venda-num-pedido', v.numeroPedido || '');
   setVal('edit-venda-cliente', v.cliente || '');
@@ -5270,7 +5239,7 @@ async function salvarEdicaoVenda() {
   const numeroPedido = getVal('edit-venda-num-pedido').trim();
   const cliente      = getVal('edit-venda-cliente').trim();
   try {
-    await Storage.updateVenda(id, { mesAno, numeroPedido, cliente, data, valorVendas });
+    await Storage.updateVenda(id, { mesAno, numeroPedido, cliente, data, valorVendas }, Storage.foto('comissoesVendas', id));
     mostrarToast('Lançamento atualizado!', 'success');
     fecharEditarVenda();
   } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
@@ -5307,6 +5276,7 @@ function abrirEditarMontagem(id) {
   const m = Storage.getMontagens().find(x => x.id === id);
   if (!m) return;
   document.getElementById('edit-mont-id').value = id;
+  Storage.fotografar('comissoesMontagens', id);
   setVal('edit-mont-data', m.data || '');
   setVal('edit-mont-cliente', m.cliente || '');
   setVal('edit-mont-equip', m.tipoEquipamento || '');
@@ -5341,7 +5311,7 @@ async function salvarEdicaoMontagem() {
   const valorFixo = fixo === null ? parseBR(getVal('edit-mont-valor')) : (fixo || 0);
   if (fixo === null && valorFixo <= 0) { mostrarToast('Informe o valor unitário.', 'warning'); return; }
   try {
-    await Storage.updateMontagem(id, { mesAno, cliente, data, tipoEquipamento: tipo, valorFixo, tecnicos });
+    await Storage.updateMontagem(id, { mesAno, cliente, data, tipoEquipamento: tipo, valorFixo, tecnicos }, Storage.foto('comissoesMontagens', id));
     mostrarToast('Montagem atualizada!', 'success');
     fecharEditarMontagem();
   } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
@@ -5353,6 +5323,7 @@ function abrirEditarAssistencia(id) {
   const a = Storage.getAssistencias().find(x => x.id === id);
   if (!a) return;
   document.getElementById('edit-assist-id').value = id;
+  Storage.fotografar('comissoesAssistencias', id);
   setVal('edit-assist-data', a.data || '');
   setVal('edit-assist-num-os', a.numeroOS || '');
   setVal('edit-assist-cliente', a.cliente || '');
@@ -5380,7 +5351,7 @@ async function salvarEdicaoAssistencia() {
   const cliente  = getVal('edit-assist-cliente').trim();
   const tecnicos = Array.from(document.querySelectorAll('input[name="edit-assist-tec"]:checked')).map(cb => cb.value);
   try {
-    await Storage.updateAssistencia(id, { mesAno, numeroOS, cliente, data, descricao, valorBruto, tecnicos });
+    await Storage.updateAssistencia(id, { mesAno, numeroOS, cliente, data, descricao, valorBruto, tecnicos }, Storage.foto('comissoesAssistencias', id));
     mostrarToast('Assistência atualizada!', 'success');
     fecharEditarAssistencia();
   } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
@@ -7100,6 +7071,7 @@ function abrirModalFornPagamento(fornecedor, id) {
     const item = Storage.getFornecedores().find(x => x.id === id);
     if (!item) return;
     document.getElementById('forn-pag-id').value = id;
+    Storage.fotografar('fornecedores', id);
     document.getElementById('modal-forn-pag-title').textContent = 'Editar Pagamento — ' + fornecedor;
     setVal('forn-pag-data',               item.data            || '');
     setVal('forn-pag-cliente',            item.cliente         || '');
@@ -7144,7 +7116,7 @@ async function salvarFornPagamento() {
 
   try {
     if (id) {
-      await Storage.updateFornecedor(id, { data, cliente, formaPagamento: forma, valorPago, valorConsiderado, observacoes: obs });
+      await Storage.updateFornecedor(id, { data, cliente, formaPagamento: forma, valorPago, valorConsiderado, observacoes: obs }, Storage.foto('fornecedores', id));
       mostrarToast('Pagamento atualizado!', 'success');
     } else {
       await Storage.saveFornecedor({ id: Storage.generateId(), fornecedor, tipo: 'pagamento', data, cliente, formaPagamento: forma, valorPago, valorConsiderado, observacoes: obs, dataCriacao: new Date().toISOString() });
@@ -7167,6 +7139,7 @@ function abrirModalFornAbatimento(fornecedor, id) {
     const item = Storage.getFornecedores().find(x => x.id === id);
     if (!item) return;
     document.getElementById('forn-abt-id').value = id;
+    Storage.fotografar('fornecedores', id);
     document.getElementById('modal-forn-abt-title').textContent = 'Editar Abatimento — ' + fornecedor;
     setVal('forn-abt-data',  item.data           || '');
     setVal('forn-abt-valor', item.valorAbatimento != null ? formatarMoedaInput(item.valorAbatimento) : '');
@@ -7200,7 +7173,7 @@ async function salvarFornAbatimento() {
 
   try {
     if (id) {
-      await Storage.updateFornecedor(id, { data, valorAbatimento, observacoes: obs });
+      await Storage.updateFornecedor(id, { data, valorAbatimento, observacoes: obs }, Storage.foto('fornecedores', id));
       mostrarToast('Abatimento atualizado!', 'success');
     } else {
       await Storage.saveFornecedor({ id: Storage.generateId(), fornecedor, tipo: 'abatimento', data, valorAbatimento, observacoes: obs, dataCriacao: new Date().toISOString() });
@@ -7218,7 +7191,7 @@ function editarFornAbatimento(id) {
 // ── Excluir ───────────────────────────────────────────────
 
 async function deletarFornItem(id) {
-  if (!confirmar('Excluir este lançamento? Esta ação não pode ser desfeita.')) return;
+  if (!confirmar('Excluir este lançamento? Se precisar, dá para trazer de volta no Histórico.')) return;
   try {
     await Storage.deleteFornecedor(id);
     mostrarToast('Lançamento excluído.', 'warning');
@@ -7453,7 +7426,8 @@ async function salvarMaquina() {
         observacoes: observacoes || '',
       };
       if (_maqFotoBase64) updates.foto = _maqFotoBase64;
-      await Storage.saveMaquina({ ...existente, ...updates });
+      if (!existente) throw new Error('esta máquina foi excluída por outra pessoa.');
+      await Storage.saveMaquina({ ...existente, ...updates }, Storage.foto('maquinas', id));
       mostrarToast('Máquina atualizada!', 'success');
     } else {
       await Storage.saveMaquina({
@@ -7615,6 +7589,7 @@ async function adicionarAnotacaoMaquina(maquinaId) {
 function editarMaquina(id) {
   const m = Storage.getMaquinas().find(x => x.id === id);
   if (!m) return;
+  Storage.fotografar('maquinas', id);
 
   document.getElementById('modal-maquina-title').textContent = 'Editar Máquina';
   setVal('maq-edit-id',        m.id);
@@ -7709,7 +7684,7 @@ async function reabrirMaquina(id) {
 // ── Excluir ──────────────────────────────────────────────
 
 async function deletarMaquina(id) {
-  if (!confirmar('Excluir esta máquina? Esta ação não pode ser desfeita.')) return;
+  if (!confirmar('Excluir esta máquina? Se precisar, dá para trazer de volta no Histórico.')) return;
   try {
     await Storage.deleteMaquina(id);
     mostrarToast('Máquina excluída.', 'warning');
@@ -8244,7 +8219,7 @@ async function salvarItensLocacao(id) {
     .filter(it => (it.descricao || '').trim())
     .map(it => ({ ...it, descricao: it.descricao.trim() }));
   try {
-    await Storage.saveLocacao({ ...loc, itens });
+    await Storage.saveLocacao({ ...loc, itens }, Storage.foto('locacoes', id));
     mostrarToast('Itens atualizados!', 'success');
     verLocacao(id, true);
   } catch (e) {
@@ -8495,6 +8470,7 @@ async function substituirPdfLocacao(input, id) {
 function verLocacao(id, semFoco = false) {
   const loc = Storage.getLocacao(id);
   if (!loc) return;
+  Storage.fotografar('locacoes', id);
 
   const corpo = `
     ${_renderCamposLocacao(loc)}
@@ -8551,7 +8527,7 @@ async function salvarEdicaoLocacao(id) {
   };
 
   try {
-    await Storage.saveLocacao(atualizado);
+    await Storage.saveLocacao(atualizado, Storage.foto('locacoes', id));
     mostrarToast('Contrato atualizado com sucesso!', 'success');
     fecharModal();
   } catch (e) {
@@ -8562,7 +8538,7 @@ async function salvarEdicaoLocacao(id) {
 async function excluirLocacao(id) {
   const loc = Storage.getLocacao(id);
   if (!loc) return;
-  if (!confirmar(`Excluir permanentemente o contrato "${loc.numeroContrato}"?\nEsta ação não pode ser desfeita.`)) return;
+  if (!confirmar(`Excluir permanentemente o contrato "${loc.numeroContrato}"?\nSe precisar, dá para trazer de volta no Histórico.`)) return;
   try {
     await Storage.deleteLocacao(id);
     mostrarToast('Contrato excluído.', 'warning');
@@ -10061,6 +10037,7 @@ function abrirBaixasPedido(id) {
     <p class="fin-ped-ajuda">Recebeu? Preencha tudo e clique em <strong>Dar baixa</strong>.
       Vai ser boleto e ainda não tem o ok do financeiro? Preencha valor e forma e clique em <strong>Só lançar</strong>.</p>
     <input type="hidden" id="bx-previsto-id" value="">
+    <input type="hidden" id="bx-id" value="${Storage.generateId()}">
     <div class="form-grid">
       <div class="form-group">
         <label>Valor (R$) *</label>
@@ -10202,44 +10179,13 @@ async function confirmarBaixaPedido(id) {
   if (!destino)               { mostrarToast('Escolha o banco onde foi recebido.', 'warning'); return; }
   if (!forma)                 { mostrarToast('Escolha a forma de pagamento.', 'warning'); return; }
 
-  const previstoId = getVal('bx-previsto-id') || '';
-  const obsBaixa = (getVal('bx-obs') || '').trim();
-  const baixa = { id: Storage.generateId(), valor, data, forma, obs: obsBaixa, dataCriacao: new Date().toISOString() };
-  const cliente = p.cliente?.nome || '';
-  const desc = `Pedido #${p.numeroPedido || ''}${cliente ? ' — ' + cliente : ''}`;
+  const forn = destino.startsWith('forn:');
+  const b = { id: getVal('bx-id'), valor, data, forma, obs: (getVal('bx-obs') || '').trim(), previsto: getVal('bx-previsto-id') || null,
+    ...(forn ? { fornecedor: destino.slice(5), valorConsiderado: parseBR(getVal('bx-considerado')) || valor } : { conta: destino.slice(6) }) };
 
   try {
-    if (destino.startsWith('forn:')) {
-      const fornecedor = destino.slice(5);
-      const valorConsiderado = parseBR(getVal('bx-considerado')) || valor;
-      const lancId = Storage.generateId();
-      await Storage.saveFornecedor({
-        id: lancId, fornecedor, tipo: 'pagamento', data, cliente,
-        formaPagamento: forma, valorPago: valor, valorConsiderado,
-        observacoes: `${desc} (baixa do pedido)`,
-        origem: { tipo: 'pedido', id: p.id, baixaId: baixa.id },
-        dataCriacao: new Date().toISOString(),
-      });
-      Object.assign(baixa, { fornecedor, fornecedorLancId: lancId, valorConsiderado });
-    } else {
-      const contaId = destino.slice(6);
-      const cat = Storage.getFinPlanoContas().find(c => c.tipo === 'receita' && c.nome === 'Vendas de Equipamentos');
-      const transacaoId = Storage.generateId();
-      await Storage.saveFinTransacao({
-        id: transacaoId, tipo: 'entrada', data, descricao: desc, valor, contaId,
-        categoriaId: cat ? cat.id : undefined,
-        formaPagamento: forma,
-        observacoes: 'Baixa de pedido de venda',
-        status: 'efetivado',
-        origem: { tipo: 'pedido', id: p.id, baixaId: baixa.id },
-        dataCriacao: new Date().toISOString(),
-      });
-      Object.assign(baixa, { contaId, transacaoId });
-    }
-
-    p.baixas = [...baixasPedido(p), baixa];
-    if (previstoId) p.previstos = previstosPedido(p).filter(x => x.id !== previstoId);
-    await Storage.savePedido(p);
+    const r = await Storage.baixarPedido(id, b);   // o pedido e o lançamento no banco (ou no fornecedor) entram juntos
+    if (r.repetida) mostrarToast('Esta baixa já tinha entrado. Confira o valor na lista.', 'warning'); else
     mostrarToast('Baixa registrada!', 'success');
     abrirBaixasPedido(p.id);
     if (paginaAtual === 'financeiro') renderizarFinanceiro();
@@ -10255,12 +10201,9 @@ async function excluirBaixaPedido(pedidoId, baixaId) {
   const b = baixasPedido(p).find(x => x.id === baixaId);
   if (!b) return;
   const onde = b.fornecedor ? `e o lançamento no fornecedor ${b.fornecedor}` : 'e a transação no Financeiro';
-  if (!confirmar(`Excluir a baixa de ${formatarMoeda(Number(b.valor) || 0)} em ${formatarData(b.data)} ${onde}?\nEsta ação não pode ser desfeita.`)) return;
+  if (!confirmar(`Excluir a baixa de ${formatarMoeda(Number(b.valor) || 0)} em ${formatarData(b.data)} ${onde}?\nPara desfazer, só dando a baixa de novo.`)) return;
   try {
-    if (b.transacaoId)      await Storage.deleteFinTransacao(b.transacaoId);
-    if (b.fornecedorLancId) await Storage.deleteFornecedor(b.fornecedorLancId);
-    p.baixas = baixasPedido(p).filter(x => x.id !== baixaId);
-    await Storage.savePedido(p);
+    await Storage.tirarBaixa(pedidoId, baixaId);
     mostrarToast('Baixa excluída.', 'warning');
     abrirBaixasPedido(p.id);
     if (paginaAtual === 'financeiro') renderizarFinanceiro();
@@ -10543,3 +10486,17 @@ function _renderFinDreConteudo() {
       ${linhaTotal('= LUCRO/PREJUÍZO LÍQUIDO', atual.lucroLiquido, anterior.lucroLiquido, 'dre-row-final')}
     </div>`;
 }
+
+// ═══════════════════════════════════════════════════════════
+// UM CLIQUE POR VEZ (26/12/2026): enquanto a gravação não volta do banco, o segundo clique no mesmo botão não faz nada.
+// ═══════════════════════════════════════════════════════════
+['salvarPedido', 'salvarEdicaoPedido', 'salvarOS', 'salvarEdicaoOS', 'confirmarBaixaPedido', 'excluirBaixaPedido', 'lancarPrevistoPedido', 'salvarVendaComissao',
+  'salvarAssistenciaComissao', 'salvarMontagemComissao', 'salvarFornPagamento', 'salvarFornAbatimento', 'salvarMaquina', 'salvarItemEstoque', 'salvarTarefa'].forEach(nome => {
+  const f = window[nome];
+  let indo = false;
+  window[nome] = async (...a) => {
+    if (indo) return;
+    indo = true;
+    try { return await f(...a); } finally { indo = false; }
+  };
+});

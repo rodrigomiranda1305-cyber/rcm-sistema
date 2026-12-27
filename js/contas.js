@@ -85,8 +85,8 @@
     await RCM.q(sb.rpc('contas_repetir'));     // as que repetem todo mês já aparecem
     const [b, a, x] = await Promise.all([
       RCM.q(sb.from('contas_bancos').select('id, nome').is('ativo', true).order('ordem')),
-      RCM.q(sb.from('contas_tela').select('*').gt('saldo', 0).order('vencimento').order('id')),
-      RCM.q(sb.from('contas_tela').select('*').lte('saldo', 0).gte('ultima_baixa', soma(hoje, -90)).order('ultima_baixa', { ascending: false }).order('id', { ascending: false })),
+      RCM.todos(() => sb.from('contas_tela').select('*').gt('saldo', 0).order('vencimento').order('id')),
+      RCM.todos(() => sb.from('contas_tela').select('*').lte('saldo', 0).gte('ultima_baixa', soma(hoje, -90)).order('ultima_baixa', { ascending: false }).order('id', { ascending: false })),
     ]);
     bancos = b; abertas = a; fechadas = x;
   }

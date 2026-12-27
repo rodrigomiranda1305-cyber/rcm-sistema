@@ -27,9 +27,11 @@
     }
   }
 
+  let aberto = {};   // como o funcionário estava quando a janela abriu
   async function editar(id) {
     let f = { ativo: true };
     if (id) f = await RCM.q(RCM.sb().from('funcionarios').select('*').eq('id', id).single());
+    aberto = f;
     const corpo = `<form id="func-form" class="form-grid">
         ${RCM.campo('Nome *', 'nome', f.nome)}
         ${RCM.campo('Cargo', 'cargo', f.cargo, 'placeholder="técnico, vendedor, escritório"')}
@@ -56,7 +58,7 @@
       if (!d.nome) throw new Error('Falta o nome.');
       d.telefone = d.telefone ? RCM.so(d.telefone) : null;
       for (const k of ['codigo_vendedor_syndata', 'comissao_venda_pct', 'comissao_servico_pct']) d[k] = d[k] == null ? null : RCM.num(d[k]);
-      if (id) await RCM.q(RCM.sb().from('funcionarios').update(d).eq('id', id));
+      if (id) await RCM.mudar('funcionarios', 'id', id, d, aberto);
       else await RCM.q(RCM.sb().from('funcionarios').insert(d));
       fecharModal();
       RCM.toast('Funcionário salvo', 'success');

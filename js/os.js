@@ -39,6 +39,7 @@
     const o = Storage.getOrdemServico(id);
     if (!o) return RCM.toast('Não achei essa OS.', 'error');
     fecharModal();
+    Storage.fotografar('ordensServico', id);
     r = vazia();
     for (const [k, v] of Object.entries(copia(o))) if (v != null || !(k in r)) r[k] = v;
     cliTela = null;
@@ -299,8 +300,8 @@
         dataConclusao: noBanco.dataConclusao || null, dataRecebimento: noBanco.dataRecebimento || null,
         dataCriacao: noBanco.dataCriacao || new Date().toISOString(),
       };
-      await Storage.saveOrdemServico(o);
-      await _sincronizarAssistenciaOS(o);  // comissão do técnico, igual à OS importada
+      await Storage.saveOrdemServico(o, eraNova ? undefined : Storage.foto('ordensServico', id));
+      await _sincronizarAssistenciaOS(Storage.getOrdemServico(id) || o);  // comissão do técnico, igual à OS importada
       r = null; cliTela = null;
       RCM.toast(`OS ${o.numeroOS} salva.`, 'success');
       navegarPara('assistencia-tecnica');
