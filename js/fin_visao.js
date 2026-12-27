@@ -63,9 +63,14 @@
     return r;
   }
 
+  // "Ano passado" só aparece de 2027 em diante: a leitura do Syndata começa em 01/11/2025, e 2025 sairia pela metade
+  const periodos = hoje => [['mes', 'Este mês'], ['mes_passado', 'Mês passado'], ['ano', 'Este ano'], ...(hoje >= '2027' ? [['ano_passado', 'Ano passado']] : [])];
+
   function pago(D, hoje, periodo) {
-    const ini = periodo === 'ano' ? hoje.slice(0, 4) + '-01-01' : (periodo === 'mes_passado' ? mes(hoje, -1) : hoje.slice(0, 7)) + '-01';
-    const fim = periodo === 'mes_passado' ? fimDoMes(ini) : hoje;
+    const passado = String(hoje.slice(0, 4) - 1);
+    const ini = periodo === 'ano' ? hoje.slice(0, 4) + '-01-01' : periodo === 'ano_passado' ? passado + '-01-01'
+      : (periodo === 'mes_passado' ? mes(hoje, -1) : hoje.slice(0, 7)) + '-01';
+    const fim = periodo === 'mes_passado' ? fimDoMes(ini) : periodo === 'ano_passado' ? passado + '-12-31' : hoje;
     const planos = D.planos || {};
     const cats = {};
     let total = 0;
@@ -152,7 +157,7 @@
     };
   }
 
-  const CALC = { calcular, faixas, pago, fixo, fluxo, cartoes, proximaFatura, chaveItem, soma, fimDoMes, mes, CATS };
+  const CALC = { calcular, faixas, periodos, pago, fixo, fluxo, cartoes, proximaFatura, chaveItem, soma, fimDoMes, mes, CATS };
   raiz.RCM_FINV_CALC = CALC;
   if (typeof module !== 'undefined' && module.exports) module.exports = CALC;
   if (typeof document === 'undefined') return;  // Node (teste): só o cálculo
@@ -264,7 +269,7 @@
 
       <h2 class="finv-h2">Pago e para onde foi
         <select class="finv-periodo" onchange="RCM_FINV.periodo(this.value)">
-          ${[['mes', 'Este mês'], ['mes_passado', 'Mês passado'], ['ano', 'Este ano']].map(([v, t]) => `<option value="${v}" ${v === periodo ? 'selected' : ''}>${t}</option>`).join('')}
+          ${periodos(hoje).map(([v, t]) => `<option value="${v}" ${v === periodo ? 'selected' : ''}>${t}</option>`).join('')}
         </select>
         <button class="btn-secondary finv-btn-peq" onclick="RCM_FINV.classificar()">Ajustar classificação</button></h2>
       <div class="finv-barras">
