@@ -385,10 +385,10 @@ const Storage = {
     const { data, error } = await _sb().rpc('historico_desfazer', { p_id: linha });
     _erro(error, 'desfazer');
     this._veio(data.tabela, data);
-    if (data.voltou && ['pedidos', 'ordens_servico'].includes(data.tabela)) await this._carregar(['comissoesVendas', 'comissoesAssistencias', 'tarefas']);   // o que voltou junto
+    if (data.voltou && ['pedidos', 'ordens_servico'].includes(data.tabela)) await this._carregar(['comissoesVendas', 'tarefas']);   // o que voltou junto
     return data;
   },
-  // A comissão ligada sai no banco junto com o pedido ou a OS; aqui, some da tela sem esperar o aviso.
+  // A comissão ligada sai no banco junto com o pedido; aqui, some da tela sem esperar o aviso.
   _saiuPedido(id) {
     this._vendas.filter(v => v.pedidoId === id).forEach(v => this._aplicar('comissoesVendas', v.id, null));
     this._aplicar('pedidos', id, null);
@@ -488,7 +488,17 @@ const Storage = {
   async deleteVenda(id) { await this._apagar('comissoesVendas', id); },
   async updateVenda(id, data, foto) { await this._mesclar('comissoesVendas', id, data, foto); },
 
-  getAssistencias() { return this._assistencias; },
+  // Comissão de assistência é espelho da OS, não cópia (Rodrigo, 28/12/2026): a OS em andamento ou pronta é a própria comissão, com o valor e os
+  // técnicos dela. Conta no dia em que foi para "Em andamento" (aprovadaEm); aberta já em andamento, no dia em que abriu. mesComissao: a que já
+  // tinha sido contada em outro mês. A tabela guarda só as antigas, lançadas à mão antes de a OS existir aqui. No PC, a mesma regra: rcm.py.
+  getAssistencias() {
+    if (!RCM_ACESSO.ve('comissoes_assistencias')) return [];
+    return this._ordensServico.filter(o => !['orcamento', 'cancelado'].includes(o.status)).map(o => {
+      const dia = o.aprovadaEm || o.dataAbertura || '';
+      return { id: 'os-' + o.id, osId: o.id, mesAno: o.mesComissao || dia.slice(0, 7), numeroOS: o.numeroOS || '', cliente: o.cliente?.nome || '', data: dia,
+        descricao: o.descricaoServico || '', valorBruto: o.valorTotal || 0, tecnicos: o.tecnicos || [], dataCriacao: o.dataCriacao };
+    }).concat(this._assistencias.filter(a => !a.osId)).sort(_desc('dataCriacao'));
+  },
   async saveAssistencia(item, foto) { await this._gravar('comissoesAssistencias', item, foto); },
   async deleteAssistencia(id) { await this._apagar('comissoesAssistencias', id); },
   async updateAssistencia(id, data, foto) { await this._mesclar('comissoesAssistencias', id, data, foto); },
@@ -502,10 +512,7 @@ const Storage = {
   getOrdensServico() { return this._ordensServico; },
   getOrdemServico(id) { return this._ordensServico.find(o => o.id === id) || null; },
   async saveOrdemServico(os, foto) { await this._gravar('ordensServico', os, foto); },
-  async deleteOrdemServico(id) {
-    await this._apagar('ordensServico', id);
-    this._assistencias.filter(a => a.osId === id).forEach(a => this._aplicar('comissoesAssistencias', a.id, null));   // saiu no banco junto com a OS
-  },
+  async deleteOrdemServico(id) { await this._apagar('ordensServico', id); },
 
   // ── Fornecedores ─────────────────────────────────────────
   getFornecedores() { return this._fornecedores; },

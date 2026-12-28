@@ -191,9 +191,7 @@ window.RCM_HIST = (() => {
     if (!confirmar(saiu ? `Trazer de volta: ${titulo(l)}?` : `Desfazer esta mudança em ${titulo(l)}?\nVolta para:${volta}`)) return;
     b.disabled = true;
     try {
-      const r = await Storage.desfazerHistorico(id);
-      const os = l.tabela === 'ordens_servico' && !saiu && Storage.getOrdemServico(r.id);
-      if (os) await _sincronizarAssistenciaOS(os);   // mudou valor, cliente ou técnico: a comissão acompanha
+      await Storage.desfazerHistorico(id);
       RCM.toast(saiu ? 'Está de volta.' : 'Desfeito.', 'success');
       const onde = b.closest('#hi-registro, #hi-lista');
       if (onde && onde._refaz) onde._refaz();

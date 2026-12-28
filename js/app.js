@@ -2001,40 +2001,14 @@ async function deletarOS(id) {
   if (o.nfse && o.nfse.numero) { mostrarToast(`Esta OS tem a NFS-e nº ${o.nfse.numero} e não pode ser excluída.`, 'error'); return; }
   if (!confirmar(`Excluir permanentemente a OS #${o.numeroOS || id}?\n${RCM_PED.avisoExcluir(o)}Se precisar, dá para trazer de volta no Histórico.`)) return;
   try {
-    await Storage.deleteOrdemServico(id);   // a comissão dela sai junto, no banco
+    await Storage.deleteOrdemServico(id);   // a comissão é a própria OS: sai junto
     mostrarToast('OS excluída.', 'warning');
     fecharModal();
     if (paginaAtual === 'os') navegarPara('assistencia-tecnica'); else renderizarAssistenciaTecnica();
   } catch (e) { mostrarToast('Erro ao excluir: ' + e.message, 'error'); }
 }
 
-// ── A comissão da OS entra sozinha (Rodrigo, 28/12/2026) ──
-// Critério: conta como feita no dia em que a OS foi para "Em andamento" (aprovadaEm). Aberta já em andamento: o dia em que abriu.
-// Em aberto e "não aprovou" não têm comissão. Não se lança à mão. A tela dela é Assistência › Comissão (js/assistencia.js).
-
-async function _sincronizarAssistenciaOS(o) {
-  const existente = Storage.getAssistencias().find(a => a.osId === o.id);
-  if (['orcamento', 'cancelado'].includes(o.status)) {
-    if (existente) await Storage.deleteAssistencia(existente.id);
-    return;
-  }
-  const dia = o.aprovadaEm || o.dataAbertura || '';
-  const payload = {
-    osId:       o.id,
-    mesAno:     dia.substring(0, 7),
-    numeroOS:   o.numeroOS || '',
-    cliente:    o.cliente?.nome || '',
-    data:       dia,
-    descricao:  o.descricaoServico || '',
-    valorBruto: o.valorTotal || 0,
-    tecnicos:   o.tecnicos || [],
-  };
-  if (existente) {
-    await Storage.updateAssistencia(existente.id, payload);
-  } else {
-    await Storage.saveAssistencia({ id: Storage.generateId(), ...payload, dataCriacao: new Date().toISOString() });
-  }
-}
+// A comissão da OS não se lança nem se copia: é a própria OS, lida por Storage.getAssistencias (storage-supabase.js). A tela dela é Assistência › Comissão.
 
 // ── Edição de OS (modo edição no modal) ──────────────────
 
@@ -2191,7 +2165,6 @@ async function salvarEdicaoOS(id) {
 
   try {
     await Storage.saveOrdemServico(o, Storage.foto('ordensServico', id));
-    await _sincronizarAssistenciaOS(Storage.getOrdemServico(id));
     mostrarToast('OS atualizada com sucesso!', 'success');
     editandoOSId = null;
     itensEdicaoOSTemp = [];
@@ -2363,7 +2336,6 @@ async function salvarOS() {
 
   try {
     await Storage.saveOrdemServico(os);
-    await _sincronizarAssistenciaOS(os);
     mostrarToast(`OS #${numero} salva com sucesso!`, 'success');
     resetarUploadOS();
     setTimeout(() => navegarPara('assistencia-tecnica'), 500);
@@ -4974,7 +4946,7 @@ function _renderizarTabelaVendas(mesAno) {
   }).join('');
 }
 
-// Só cita (Rodrigo, 28/12/2026): quem lança é a própria OS, no dia em que vai para "Em andamento". O quanto dá a cada um fica em Assistência › Comissão.
+// Só cita (Rodrigo, 28/12/2026): é a própria OS, contada no dia em que vai para "Em andamento". O quanto dá a cada um fica em Assistência › Comissão.
 function _renderizarTabelaAssistencias(mesAno) {
   const lista = Storage.getAssistencias().filter(a => !mesAno || a.mesAno === mesAno).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const tbody = document.getElementById('assistencias-tbody');

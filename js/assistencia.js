@@ -19,6 +19,7 @@
   let vista = { resolvidas: false, busca: '', mes: '', semOS: false, comissao: '' };
   let g = null;                        // garantia no formulário
   let mexida = null;                   // cartão que acabou de mudar de coluna
+  let arrasto = null;                  // cartão que está na mão, entre uma coluna e outra
 
   // ── Contas (sem tela; testadas em testar_tela_assistencia.py) ──────────────
   const entre = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
@@ -137,8 +138,10 @@
     if (para === 'nao_cobrar') return [['deve_cobrar']];
     if (de === 'orcamento') return [['orcamento']];
     if (de === 'cancelado') return [['cancelada', { motivo: antes.motivo || '-', data: antes.canceladaEm || '' }]];
-    if (de === 'concluido') return [['pronta', { data: antes.dataConclusao || '' }]];
-    return [dentro];
+    const l = de === 'em_andamento' || para === 'orcamento' ? [dentro] : [];
+    if (de === 'concluido') l.push(['pronta', { data: antes.dataConclusao || '' }]);
+    if (['orcamento', 'cancelada'].includes(para) && antes.recebimento === 'deve_cobrar') l.push(['deve_cobrar']);   // o banco tira o "deve cobrar" ao sair do andamento
+    return l;
   }
 
   async function mudar(id, para, p = {}) {
@@ -146,15 +149,19 @@
     if (!antes) return null;
     const dados = await RCM.q(sb().rpc('os_etapa', { p_os: id, p_para: para, p }));
     Storage._aplicar('ordensServico', id, dados);
-    const conta = s => !['orcamento', 'cancelado'].includes(s);
-    if (conta(etapa(antes)) !== conta(etapa(dados))) await _sincronizarAssistenciaOS(dados);   // a comissão entra (ou sai) junto com a etapa
     return antes;
   }
 
   async function passar(id, para, p) {
     if (para === 'recebida' && !p) return recebi(id);
     if (para === 'cancelada' && !p) return naoAprovou(id);
-    const antes = await tentar(() => mudar(id, para, p || {}));
+    const antes = await tentar(async () => {
+      const a = await mudar(id, para === 'orcamento' && etapa(Storage.getOrdemServico(id) || {}) === 'concluido' ? 'servico' : para, p || {});
+      if (a && para === 'orcamento' && etapa(a) === 'concluido') {   // de pronta para em aberto são dois passos no banco; se o segundo não pode, volta o primeiro
+        try { await mudar(id, para); } catch (e) { await mudar(id, 'pronta', { data: a.dataConclusao || '' }); throw e; }
+      }
+      return a;
+    });
     if (!antes) return false;
     mexida = id;
     redesenhar();
@@ -235,7 +242,7 @@
     const e = etapa(o), d = entre(desde(o) || hoje, hoje);
     const bt = (para, t, c = 'ct-bt') => `<button class="${c}" onclick="RCM_ASSIST.passar('${esc(o.id)}', '${para}')">${t}</button>`;
     const acao = e === 'orcamento' ? bt('servico', 'Pôr em andamento') : e === 'em_andamento' ? bt('pronta', 'Terminou') : bt('recebida', n(o.valorTotal) > 0 ? 'Recebi' : 'Encerrar');
-    return `<article class="as-cartao${mexida === o.id ? ' as-mexida' : ''}">
+    return `<article class="as-cartao${mexida === o.id ? ' as-mexida' : ''}" data-os="${esc(o.id)}">
       <header><button class="as-quem" onclick="RCM_ASSIST.abrir('${esc(o.id)}')">${esc(curto(cliente(o), 46))}</button><small class="${d >= PARADA ? 'ct-r' : ''}">${tempo(d)}</small></header>
       <p>${esc(curto(servico(o), 90))}</p>
       ${(o.tecnicos || []).length ? `<small>${esc(o.tecnicos.join(' e '))}</small>` : ''}
@@ -247,7 +254,7 @@
 
   function cartaoGarantia(x, hoje) {
     const d = entre(x.aberta_em, hoje);
-    return `<article class="as-cartao">
+    return `<article class="as-cartao" data-gar="${x.id}">
       <header><button class="as-quem" onclick="RCM_ASSIST.garantia(${x.id})">${esc(curto(nome(x.cliente), 46))}</button><small class="${d >= PARADA ? 'ct-r' : ''}">${tempo(d)}</small></header>
       <p>${esc(curto(frase(x.o_que), 90))}</p><small>${esc(x.quem_paga)} paga</small>
       <div class="as-tags">${x.passo ? tag(esc('Falta ' + curto(x.passo, 60)) + (x.passo_dia ? `, ${RCM.dataBr(x.passo_dia).slice(0, 5)}` : ''), x.passo_dia && x.passo_dia < hoje ? 'as-r' : 'as-a') : ''}${x.onde ? tag(esc('Está ' + curto(x.onde, 40))) : ''}</div>
@@ -256,15 +263,107 @@
   }
 
   function quadro() {
+    if (arrasto) { arrasto.refazer = true; return; }   // com um cartão na mão, a tela espera soltar
     const hoje = RCM.hoje(), c = colunas(Storage.getOrdensServico(), garantias, hoje), soma = l => l.reduce((s, o) => s + n(o.valorTotal), 0);
-    const col = (t, sub, lista, valor, html) => `<section class="as-col${lista.length ? '' : ' as-col-vazia'}"><div class="as-topo"><h2>${t}</h2><span>${lista.length}</span></div><small>${sub}</small>
+    const col = (id, sub, lista, valor, html) => `<section class="as-col${lista.length ? '' : ' as-col-vazia'}" data-col="${id}"><div class="as-topo"><h2>${COLUNA[id]}</h2><span>${lista.length}</span></div><small>${sub}</small>
       <strong class="as-soma">${valor ? M(valor) : '&nbsp;'}</strong>${lista.map(html).join('')}</section>`;
-    el('as-quadro').innerHTML = col('Em aberto', 'ainda não começou', c.orcamento, soma(c.orcamento), o => cartao(o, hoje))
-      + col('Em andamento', 'fazendo', c.servico, soma(c.servico), o => cartao(o, hoje))
-      + (RCM_ACESSO.ve('garantias') ? col('Garantia', 'peça ou serviço na garantia', c.garantia, 0, x => cartaoGarantia(x, hoje)) : '')
-      + col('Pronta', 'falta receber', c.pronta, c.pronta.reduce((s, o) => s + falta(o), 0), o => cartao(o, hoje));
+    el('as-quadro').innerHTML = col('orcamento', 'ainda não começou', c.orcamento, soma(c.orcamento), o => cartao(o, hoje))
+      + col('servico', 'fazendo', c.servico, soma(c.servico), o => cartao(o, hoje))
+      + (RCM_ACESSO.ve('garantias') ? col('garantia', 'peça ou serviço na garantia', c.garantia, 0, x => cartaoGarantia(x, hoje)) : '')
+      + col('pronta', 'falta receber', c.pronta, c.pronta.reduce((s, o) => s + falta(o), 0), o => cartao(o, hoje));
     mexida = null;
   }
+
+  // ── Arrastar o cartão de uma coluna para a outra (Rodrigo, 28/12/2026: "tipo Notion ou Trello") ──
+  // Soltar faz o mesmo que o botão da coluna: quem muda a etapa, a comissão e dá o "Desfazer" é o passar().
+  // Só com o mouse. No celular as colunas ficam uma embaixo da outra e valem os botões.
+  const COLUNA = { orcamento: 'Em aberto', servico: 'Em andamento', garantia: 'Garantia', pronta: 'Pronta' };
+  const colunasNaTela = () => [...document.querySelectorAll('#as-quadro .as-col')];
+
+  function pegar(e) {
+    const c = e.target.closest && e.target.closest('#as-quadro .as-cartao');
+    if (!c || arrasto || e.button || e.pointerType === 'touch' || e.target.closest('.ct-bt, .ct-lk')) return;
+    if (!RCM_ACESSO.pode('mudar', c.dataset.gar ? 'garantias' : 'ordens_servico')) return;
+    const r = c.getBoundingClientRect();
+    arrasto = { cartao: c, os: c.dataset.os, gar: Number(c.dataset.gar) || null, de: c.closest('.as-col').dataset.col, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, largura: r.width, alvo: '' };
+    for (const [q, f] of OUVE) document.addEventListener(q, f);
+    window.addEventListener('blur', largar);
+  }
+
+  // A coluna debaixo do mouse. O que vale é a largura: as colunas têm alturas diferentes, e quem pega um cartão lá embaixo solta na mesma linha.
+  function colunaEm(x, y) {
+    const l = colunasNaTela().map(s => { const r = s.getBoundingClientRect(); return { id: s.dataset.col, longe: Math.max(r.left - x, x - r.right, 0), alto: Math.max(r.top - y, y - r.bottom, 0) }; })
+      .sort((a, b) => a.longe - b.longe || a.alto - b.alto)[0];
+    return l && l.longe < 24 ? l.id : '';
+  }
+
+  function levar(e) {
+    const a = arrasto;
+    if (!e.buttons) return largar();   // soltou fora da janela
+    if (!a.copia) {
+      if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < 6) return;   // a mão tremeu no clique: não é arrastar
+      a.copia = a.cartao.cloneNode(true);
+      a.copia.classList.replace('as-mexida', 'as-copia') || a.copia.classList.add('as-copia');
+      a.copia.setAttribute('aria-hidden', 'true');
+      a.copia.style.width = a.largura + 'px';
+      document.body.append(a.copia);
+      document.body.classList.add('as-arrastando');
+      a.cartao.classList.add('as-saindo');
+    }
+    a.copia.style.transform = `translate(${e.clientX - a.dx}px, ${e.clientY - a.dy}px) rotate(2deg)`;
+    const c = colunaEm(e.clientX, e.clientY);
+    a.alvo = c === a.de ? '' : c;
+    a.copia.dataset.vai = a.alvo ? COLUNA[a.alvo] : '';
+    colunasNaTela().forEach(s => s.classList.toggle('as-alvo', s.dataset.col === a.alvo));
+  }
+
+  // Tira o cartão da mão. Devolve o que estava nela.
+  function largar() {
+    const a = arrasto;
+    if (!a) return null;
+    arrasto = null;
+    for (const [q, f] of OUVE) document.removeEventListener(q, f);
+    window.removeEventListener('blur', largar);
+    document.body.classList.remove('as-arrastando');
+    if (a.copia) a.copia.remove();
+    a.cartao.classList.remove('as-saindo');
+    colunasNaTela().forEach(s => s.classList.remove('as-alvo'));
+    if (a.refazer && paginaAtual === 'assistencia-tecnica' && aba === 'quadro') quadro();
+    return a;
+  }
+
+  async function soltar() {
+    const a = largar();
+    if (!a || !a.copia) return;   // foi só um clique: abre a OS, como sempre
+    const segura = ev => { ev.stopPropagation(); ev.preventDefault(); };   // o clique que o navegador dá ao soltar não abre a OS
+    document.addEventListener('click', segura, true);
+    setTimeout(() => document.removeEventListener('click', segura, true), 0);
+    if (!a.alvo) return;
+    if (a.gar) return a.alvo === 'pronta' ? garantiaPronta(a.gar) : RCM.toast('Da garantia o cartão sai resolvido: solte em "Pronta".', 'info');
+    if (a.alvo === 'garantia') return RCM_ACESSO.pode('incluir', 'garantias') ? acionar(a.os) : RCM.toast('Seu acesso não abre garantia. Fale com o Rodrigo.', 'warning');
+    const c = [...document.querySelectorAll('#as-quadro .as-cartao')].find(x => x.dataset.os === a.os), lugar = document.querySelector(`#as-quadro [data-col="${a.alvo}"] .as-soma`);
+    if (c && lugar) { c.classList.add('as-indo'); lugar.after(c); }   // já aparece na coluna nova, sem esperar o banco
+    if (!await passar(a.os, a.alvo)) redesenhar();
+  }
+
+  // Garantia solta em "Pronta": fica resolvida, e a OS dela, se ainda não estava pronta, fica também. "Desfazer" volta as duas.
+  async function garantiaPronta(id) {
+    const x = garantias.find(i => i.id === id), o = x && x.os && Storage.getOrdemServico(x.os), junto = o && ['orcamento', 'em_andamento'].includes(etapa(o));
+    if (!x) return;
+    const por = s => RCM.q(sb().from('garantias').update({ situacao: s }).eq('id', id));
+    let antes = null;
+    if (!await tentar(async () => { if (junto) antes = await mudar(x.os, 'pronta'); await por('resolvida'); await carregar(); return true; })) return redesenhar();
+    mexida = x.os;
+    redesenhar();
+    avisar(`Garantia resolvida: ${nome(x.cliente)}.`, () => tentar(async () => {
+      await por(x.situacao);
+      if (antes) for (const [e, d] of volta(antes, 'pronta')) await mudar(x.os, e, d || {});
+      await carregar(); redesenhar();
+    }));
+  }
+  const desiste = e => { if (e.key === 'Escape') largar(); };
+  const OUVE = [['pointermove', levar], ['pointerup', soltar], ['pointercancel', largar], ['keydown', desiste]];
+  document.addEventListener('pointerdown', pegar);
 
   // ── A OS numa tela só ──────────────────────────────────────────────────────
   function abrir(id) {
@@ -579,7 +678,7 @@
   }
 
   // ── Comissão (Rodrigo, 28/12/2026) ─────────────────────────────────────────
-  // O que cada OS deu a cada técnico. Não se lança aqui nem na aba Comissões: a OS entra sozinha (_sincronizarAssistenciaOS, app.js).
+  // O que cada OS deu a cada técnico. É a própria OS, lida na hora (Storage.getAssistencias): mudou o valor ou o técnico dela, mudou aqui e na aba Comissões.
   // A conta é a mesma da aba Comissões (_calcComissoes). Linha antiga, lançada à mão antes de a OS existir aqui, ainda dá para editar.
   function telaComissao() {
     const todas = Storage.getAssistencias(), hoje = RCM.hoje().slice(0, 7), meses = [...new Set([hoje, ...todas.map(a => a.mesAno).filter(Boolean)])].sort().reverse();

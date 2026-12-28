@@ -35,6 +35,16 @@
 .as-mexida { animation: as-chegou 1.6s ease-out; }
 @keyframes as-chegou { from { box-shadow: 0 0 0 3px #111; } to { box-shadow: 0 0 0 3px rgba(17,17,17,0); } }
 
+/* Arrastar: a cópia vai com o mouse, e a etiqueta preta diz em que coluna vai cair */
+.as-arrastando, .as-arrastando * { cursor: grabbing !important; user-select: none; }
+.as-arrastando .as-quadro { align-items: stretch; }
+.as-saindo { opacity: .35; }
+.as-indo { opacity: .6; }
+.as-col.as-alvo { background: #e4e4e7; box-shadow: inset 0 0 0 2px #111; }
+.as-copia { position: fixed; left: 0; top: 0; z-index: 2900; margin: 0; pointer-events: none; border-color: #a1a1aa; box-shadow: var(--shadow-lg); }
+.as-copia::before { content: attr(data-vai); position: absolute; left: 12px; top: -15px; padding: 5px 12px; border-radius: 99px; background: #111; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.as-copia[data-vai=""]::before { display: none; }
+
 /* A OS numa tela só */
 .as-volta { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 13.5px; color: #52525b; cursor: pointer; }
 .as-volta:hover { color: #111; }

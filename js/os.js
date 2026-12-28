@@ -301,7 +301,6 @@
         dataCriacao: noBanco.dataCriacao || new Date().toISOString(),
       };
       await Storage.saveOrdemServico(o, eraNova ? undefined : Storage.foto('ordensServico', id));
-      await _sincronizarAssistenciaOS(Storage.getOrdemServico(id) || o);  // comissão do técnico, igual à OS importada
       r = null; cliTela = null;
       RCM.toast(`OS ${o.numeroOS} salva.`, 'success');
       navegarPara('assistencia-tecnica');
