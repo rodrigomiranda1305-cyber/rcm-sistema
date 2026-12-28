@@ -291,6 +291,7 @@
     <div id="as-quadro" class="as-quadro"></div>
     <div id="as-garantias" hidden></div>
     <div id="as-notas" hidden></div>
+    <div id="as-comissao" hidden></div>
 
     <div id="as-lista" hidden>
     <div class="cards-grid">
@@ -327,7 +328,7 @@
         <label>Status</label>
         <select id="filter-os-status">
           <option value="">Todos</option>
-          <option value="orcamento">Orçamento</option>
+          <option value="orcamento">Em aberto</option>
           <option value="em_andamento">Em Andamento</option>
           <option value="concluido">Concluído</option>
         </select>
@@ -1397,73 +1398,31 @@
       </div>
     </div>
 
-    <!-- SEÇÃO 2: ASSISTÊNCIAS -->
+    <!-- SEÇÃO 2: ASSISTÊNCIAS (só cita: a OS entra sozinha, ver js/assistencia.js › Comissão) -->
     <div class="com-section">
       <div class="com-section-header">
         <div>
-          <h2>Lançamento de Assistências</h2>
-          <small class="com-section-sub">Líquido = 80% do bruto &nbsp;|&nbsp; Augusto: 5% do líquido total &nbsp;|&nbsp; Rodrigo: 10% do líquido total &nbsp;|&nbsp; Técnico: 10% (até R$2.499,99) · 12,5% (R$2.500–R$4.999,99) · 15% (≥ R$5.000) do seu líquido</small>
+          <h2>Assistências do mês</h2>
+          <small class="com-section-sub" id="assistencias-total"></small>
         </div>
-      </div>
-      <div class="com-form">
-        <div class="form-grid">
-          <div class="form-group">
-            <label>Data *</label>
-            <input type="date" id="assist-data" onkeydown="navegarEnter(event,'assist-num-os')">
-          </div>
-          <div class="form-group">
-            <label>Número da OS</label>
-            <input type="text" id="assist-num-os" placeholder="Ex: OS-001" onkeydown="navegarEnter(event,'assist-cliente')">
-          </div>
-          <div class="form-group">
-            <label>Cliente</label>
-            <input type="text" id="assist-cliente" placeholder="Nome do cliente" onkeydown="navegarEnter(event,'assist-descricao')">
-          </div>
-          <div class="form-group">
-            <label>Descrição da OS *</label>
-            <input type="text" id="assist-descricao" placeholder="Descrição do serviço" onkeydown="navegarEnter(event,'assist-valor-bruto')">
-          </div>
-          <div class="form-group">
-            <label>Valor Bruto da OS (R$) *</label>
-            <input type="text" id="assist-valor-bruto" placeholder="Ex: 500,00" oninput="atualizarPreviewAssistencia()" onkeydown="navegarEnter(event,null,salvarAssistenciaComissao)">
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Técnicos que Participaram</label>
-          <div class="com-checkboxes">
-            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Leonardo"> Leonardo</label>
-            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Luiz"> Luiz</label>
-            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Cássio"> Cássio</label>
-            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Osmildo"> Osmildo</label>
-            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="Marco"> Marco</label>
-            <label class="checkbox-label"><input type="checkbox" name="assist-tec" value="RCM"> RCM</label>
-          </div>
-        </div>
-        <div class="com-form-preview" id="assist-preview" style="display:none">
-          <span>Valor Líquido (80%): <strong id="prev-assist-liquido">—</strong></span>
-        </div>
-        <div><button class="btn-primary" onclick="salvarAssistenciaComissao()">Salvar OS</button></div>
       </div>
       <div class="table-wrapper com-table-inner">
         <table class="data-table">
           <thead>
             <tr>
-              <th>Mês/Ano</th>
-              <th>Nº OS</th>
-              <th>Cliente</th>
               <th>Data</th>
-              <th>Descrição</th>
-              <th>Valor Bruto</th>
-              <th>Valor Líquido (80%)</th>
+              <th>Cliente</th>
+              <th>Serviço</th>
               <th>Técnicos</th>
-              <th>Ações</th>
+              <th>Valor</th>
             </tr>
           </thead>
           <tbody id="assistencias-tbody"></tbody>
         </table>
         <div id="assistencias-empty" class="empty-state" style="display:none">
-          Nenhuma OS de assistência registrada.
+          Nenhuma assistência neste mês.
         </div>
+        <button class="btn-secondary" style="margin-top:14px" onclick="RCM_ASSIST.comissao(document.getElementById('com-mes-select').value)">Ver a comissão de cada uma</button>
       </div>
     </div>
 

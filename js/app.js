@@ -1768,14 +1768,14 @@ function preencherManualmente() {
 // ═══════════════════════════════════════════════════════════
 const TECNICOS_OS_LISTA = ['Leonardo', 'Luiz', 'Cássio', 'Osmildo', 'Marco', 'Rodrigo', 'RCM'];
 
-// O que falta receber da OS: orçamento e "não aprovou" não contam, e o que já entrou (aba Contas) é descontado.
+// O que falta receber da OS: a que está em aberto (status "orcamento") e "não aprovou" não contam, e o que já entrou (aba Contas) é descontado.
 function faltaReceberOS(o) {
   if (o.recebimento === 'recebido' || ['orcamento', 'cancelado'].includes(o.status)) return 0;
   return Math.max(0, (Number(o.valorTotal) || 0) - (Number((o.contas || {}).recebido) || 0));
 }
 
 function badgeStatusOS(status) {
-  if (status === 'orcamento') return '<span class="badge badge-pendente">Orçamento</span>';
+  if (status === 'orcamento') return '<span class="badge badge-pendente">Em aberto</span>';
   if (status === 'cancelado') return '<span class="badge">Não aprovou</span>';
   return status === 'concluido'
     ? '<span class="badge badge-os-concluido">Concluído</span>'
@@ -1992,7 +1992,7 @@ function renderizarResumoOS() {
   setText('os-res-concluidas-mes', concluidasMes.length);
 }
 
-// A OS abre numa tela só dela (js/assistencia.js), onde ficam as etapas: orçamento, em serviço, pronta e recebida.
+// A OS abre numa tela só dela (js/assistencia.js), onde ficam as etapas: em aberto, em andamento, pronta e recebida.
 function verDetalhesOS(id) { RCM_ASSIST.abrir(id); }
 
 async function deletarOS(id) {
@@ -2008,15 +2008,17 @@ async function deletarOS(id) {
   } catch (e) { mostrarToast('Erro ao excluir: ' + e.message, 'error'); }
 }
 
-// ── Lançamento automático em Comissões → Assistências ────
+// ── A comissão da OS entra sozinha (Rodrigo, 28/12/2026) ──
+// Critério: conta como feita no dia em que a OS foi para "Em andamento" (aprovadaEm). Aberta já em andamento: o dia em que abriu.
+// Em aberto e "não aprovou" não têm comissão. Não se lança à mão. A tela dela é Assistência › Comissão (js/assistencia.js).
 
 async function _sincronizarAssistenciaOS(o) {
   const existente = Storage.getAssistencias().find(a => a.osId === o.id);
-  if (['orcamento', 'cancelado'].includes(o.status)) {   // sem o cliente aprovar não há comissão
+  if (['orcamento', 'cancelado'].includes(o.status)) {
     if (existente) await Storage.deleteAssistencia(existente.id);
     return;
   }
-  const dia = o.aprovadaEm || o.dataAbertura || '';      // nasceu orçamento: conta no mês em que o cliente aprovou
+  const dia = o.aprovadaEm || o.dataAbertura || '';
   const payload = {
     osId:       o.id,
     mesAno:     dia.substring(0, 7),
@@ -4815,6 +4817,9 @@ function renderizarComissoes() {
   _renderizarTabelaMontagens(mesAno);
 }
 
+// O que o técnico ganha das assistências: a faixa vem da soma dele no mês (o líquido, 80% do valor, dividido entre os técnicos).
+function _faixaAssistencia(liq) { return liq >= 5000 ? 0.15 : liq >= 2500 ? 0.125 : 0.10; }
+
 function _calcComissoes(mesAno) {
   const vendas   = Storage.getVendas().filter(v => v.mesAno === mesAno);
   const assists  = Storage.getAssistencias().filter(a => a.mesAno === mesAno);
@@ -4846,7 +4851,7 @@ function _calcComissoes(mesAno) {
   const comTecAssist = {};
   tecnicos.forEach(t => {
     const liq = tecLiq[t];
-    comTecAssist[t] = liq >= 5000 ? liq * 0.15 : liq >= 2500 ? liq * 0.125 : liq > 0 ? liq * 0.10 : 0;
+    comTecAssist[t] = liq * _faixaAssistencia(liq);
   });
 
   // Montagens: valor fixo dividido por técnicos da OS
@@ -4969,35 +4974,23 @@ function _renderizarTabelaVendas(mesAno) {
   }).join('');
 }
 
+// Só cita (Rodrigo, 28/12/2026): quem lança é a própria OS, no dia em que vai para "Em andamento". O quanto dá a cada um fica em Assistência › Comissão.
 function _renderizarTabelaAssistencias(mesAno) {
-  const todas = Storage.getAssistencias();
-  const lista = [...(mesAno ? todas.filter(a => a.mesAno === mesAno) : todas)]
-    .sort((a, b) => (b.mesAno || '').localeCompare(a.mesAno || ''));
+  const lista = Storage.getAssistencias().filter(a => !mesAno || a.mesAno === mesAno).sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   const tbody = document.getElementById('assistencias-tbody');
   const empty = document.getElementById('assistencias-empty');
   if (!tbody || !empty) return;
-  if (lista.length === 0) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
-  empty.style.display = 'none';
-  tbody.innerHTML = lista.map(a => {
-    const liq = (Number(a.valorBruto) || 0) * 0.8;
-    const isAuto = !!a.osId;
-    const acoes = isAuto
-      ? `<span class="badge-auto" title="Lançado automaticamente via OS #${esc(a.numeroOS || '')}">Auto</span>`
-      : `<button class="btn-icon btn-edit" onclick="abrirEditarAssistencia('${a.id}')" title="Editar"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></button>
-         <button class="btn-icon btn-danger" onclick="deletarAssistenciaComissao('${a.id}')" title="Excluir"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>`;
-    return `
+  empty.style.display = lista.length ? 'none' : 'block';
+  const servico = a => a.descricao || (((a.osId && Storage.getOrdemServico(a.osId)) || {}).itens || []).map(i => String(i.descricao || '').replace(/^-\s*/, '')).filter(Boolean).join(', ');
+  setText('assistencias-total', `${lista.length} no mês, ${formatarMoeda(lista.reduce((s, a) => s + (Number(a.valorBruto) || 0), 0))}. Cada uma entra sozinha no dia em que vai para "Em andamento".`);
+  tbody.innerHTML = lista.map(a => `
       <tr>
-        <td data-label="Mês">${esc(_mesAnoLabel(a.mesAno))}</td>
-        <td data-label="Nº OS">${esc(a.numeroOS || '—')}</td>
-        <td data-label="Cliente">${esc(a.cliente || '—')}</td>
         <td data-label="Data">${a.data ? formatarData(a.data) : '—'}</td>
-        <td data-label="Descrição">${esc(a.descricao || '')}</td>
-        <td data-label="Valor Bruto">${formatarMoeda(Number(a.valorBruto) || 0)}</td>
-        <td data-label="Líquido (80%)">${formatarMoeda(liq)}</td>
+        <td data-label="Cliente">${esc(a.cliente || '—')}</td>
+        <td data-label="Serviço">${esc(servico(a) || 'Sem descrição')}</td>
         <td data-label="Técnicos">${esc((a.tecnicos || []).join(', ') || '—')}</td>
-        <td class="acoes">${acoes}</td>
-      </tr>`;
-  }).join('');
+        <td data-label="Valor"><strong>${formatarMoeda(Number(a.valorBruto) || 0)}</strong></td>
+      </tr>`).join('');
 }
 
 function _renderizarTabelaMontagens(mesAno) {
@@ -5047,27 +5040,6 @@ async function salvarVendaComissao() {
     mostrarToast('Lançamento de vendas salvo!', 'success');
     ['venda-num-pedido', 'venda-cliente', 'venda-data', 'venda-valor'].forEach(id => setVal(id, ''));
     document.getElementById('venda-preview').style.display = 'none';
-    renderizarComissoes();
-  } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
-}
-
-async function salvarAssistenciaComissao() {
-  const data      = getVal('assist-data');
-  const descricao = getVal('assist-descricao').trim();
-  const valorStr  = getVal('assist-valor-bruto');
-  if (!data || !descricao || !valorStr) { mostrarToast('Preencha todos os campos obrigatórios.', 'warning'); return; }
-  const valorBruto = parseBR(valorStr);
-  if (valorBruto <= 0) { mostrarToast('Valor bruto inválido.', 'warning'); return; }
-  const mesAno   = data.substring(0, 7);
-  const numeroOS = getVal('assist-num-os').trim();
-  const cliente  = getVal('assist-cliente').trim();
-  const tecnicos = Array.from(document.querySelectorAll('input[name="assist-tec"]:checked')).map(cb => cb.value);
-  try {
-    await Storage.saveAssistencia({ id: Storage.generateId(), mesAno, numeroOS, cliente, data, descricao, valorBruto, tecnicos, dataCriacao: new Date().toISOString() });
-    mostrarToast('OS de assistência salva!', 'success');
-    ['assist-num-os', 'assist-cliente', 'assist-data', 'assist-descricao', 'assist-valor-bruto'].forEach(id => setVal(id, ''));
-    document.querySelectorAll('input[name="assist-tec"]').forEach(cb => cb.checked = false);
-    document.getElementById('assist-preview').style.display = 'none';
     renderizarComissoes();
   } catch (e) { mostrarToast('Erro ao salvar: ' + e.message, 'error'); }
 }
@@ -5193,11 +5165,10 @@ async function deletarAssistenciaComissao(id) {
     mostrarToast('Lançamento automático — para removê-lo, exclua a OS correspondente na aba Assistência Técnica.', 'warning');
     return;
   }
-  if (!confirmar('Excluir esta OS de assistência? Se precisar, dá para trazer de volta no Histórico.')) return;
+  if (!confirmar('Excluir este lançamento da comissão? Se precisar, dá para trazer de volta no Histórico.')) return;
   try {
     await Storage.deleteAssistencia(id);
-    mostrarToast('OS excluída.', 'warning');
-    renderizarComissoes();
+    mostrarToast('Lançamento excluído.', 'warning');
   } catch (e) { mostrarToast('Erro ao excluir: ' + e.message, 'error'); }
 }
 
@@ -5255,15 +5226,6 @@ function atualizarPreviewVenda() {
   preview.style.display = 'flex';
   setText('prev-venda-augusto', formatarMoeda(val * 0.02));
   setText('prev-venda-rodrigo', formatarMoeda(val * 0.01));
-}
-
-function atualizarPreviewAssistencia() {
-  const preview = document.getElementById('assist-preview');
-  if (!preview) return;
-  const val = parseBR(getVal('assist-valor-bruto'));
-  if (val <= 0) { preview.style.display = 'none'; return; }
-  preview.style.display = 'flex';
-  setText('prev-assist-liquido', formatarMoeda(val * 0.8));
 }
 
 function atualizarPreviewMontagem() {
@@ -10491,7 +10453,7 @@ function _renderFinDreConteudo() {
 // UM CLIQUE POR VEZ (26/12/2026): enquanto a gravação não volta do banco, o segundo clique no mesmo botão não faz nada.
 // ═══════════════════════════════════════════════════════════
 ['salvarPedido', 'salvarEdicaoPedido', 'salvarOS', 'salvarEdicaoOS', 'confirmarBaixaPedido', 'excluirBaixaPedido', 'lancarPrevistoPedido', 'salvarVendaComissao',
-  'salvarAssistenciaComissao', 'salvarMontagemComissao', 'salvarFornPagamento', 'salvarFornAbatimento', 'salvarMaquina', 'salvarItemEstoque', 'salvarTarefa'].forEach(nome => {
+  'salvarMontagemComissao', 'salvarFornPagamento', 'salvarFornAbatimento', 'salvarMaquina', 'salvarItemEstoque', 'salvarTarefa'].forEach(nome => {
   const f = window[nome];
   let indo = false;
   window[nome] = async (...a) => {

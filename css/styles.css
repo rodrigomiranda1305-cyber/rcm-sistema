@@ -2082,6 +2082,7 @@ select:focus, input:focus {
 }
 
 @media (max-width: 860px) {
+  .com-table-wrap { min-width: 0; overflow-x: auto; }
   .com-table-wrap + .com-table-wrap {
     border-left: none;
     border-top: 1px solid var(--border);

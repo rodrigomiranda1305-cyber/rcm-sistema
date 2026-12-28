@@ -15,7 +15,7 @@ window.RCM_HIST = (() => {
     entregue: 'Entregue', statusCompra: 'Compra', valorUnitario: 'Valor unitário', descricaoItem: 'Descrição', formaPagamento: 'Forma', tipoEquipamento: 'Equipamento', ie: 'IE', uf: 'UF', cnpj: 'CNPJ' };
   const SITUACAO = {
     pedidos: { aberto: 'em aberto', parcial: 'entregue em parte', entregue: 'entregue' },
-    ordens_servico: { em_andamento: 'em serviço', concluido: 'pronta', orcamento: 'orçamento', cancelado: 'não aprovou', aberto: 'a receber', recebido: 'recebido', parcial: 'recebido em parte', deve_cobrar: 'deve cobrar' },
+    ordens_servico: { em_andamento: 'em andamento', concluido: 'pronta', orcamento: 'em aberto', cancelado: 'não aprovou', aberto: 'a receber', recebido: 'recebido', parcial: 'recebido em parte', deve_cobrar: 'deve cobrar' },
     tarefas: { em_aberto: 'em aberto', em_andamento: 'em andamento', finalizado: 'finalizada' },
   };
   const DINHEIRO = /^(valor|preco|total|desconto|acrescimo|frete|custo|saldo|recebimentoEntrega)/;

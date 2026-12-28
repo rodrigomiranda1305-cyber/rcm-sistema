@@ -62,7 +62,7 @@
         ${r.id ? '' : '<small class="form-note">o número sai ao salvar</small>'}
         <span id="os-total" style="margin-left:auto;font-size:22px;font-weight:800"></span>
       </div>
-      ${!r.id ? `<div class="ct-seg" role="group" aria-label="O cliente já aprovou?">${[['em_andamento', 'O cliente já aprovou'], ['orcamento', 'É orçamento']].map(([v, t]) =>
+      ${!r.id ? `<div class="ct-seg" role="group" aria-label="Etapa">${[['orcamento', 'Em aberto'], ['em_andamento', 'Em andamento']].map(([v, t]) =>
         `<button type="button" id="os-sit-${v}" aria-pressed="${(r.status || 'em_andamento') === v}" onclick="RCM_OS.situacao('${v}')">${t}</button>`).join('')}</div>` : ''}
       ${sec(1, 'Cliente')}<div id="os-cli"></div>
       ${sec(2, 'Serviço')}
@@ -98,9 +98,9 @@
 
   function campo(nome, valor) { r[nome] = valor; }
 
-  // Orçamento: o cliente ainda não aprovou. Não soma no "a receber" e a comissão só entra quando ele aprovar (js/assistencia.js).
-  const noOrcamento = o => o.status === 'orcamento';
-  const textoTecnico = () => noOrcamento(r) ? 'Técnico(s), se já souber' : 'Técnico(s) * (a comissão sai daqui)';
+  // Em aberto (status "orcamento"): não soma no "a receber", e a comissão só entra no dia em que for para "Em andamento" (js/assistencia.js).
+  const emAberto = o => o.status === 'orcamento';
+  const textoTecnico = () => emAberto(r) ? 'Técnico(s), se já souber' : 'Técnico(s) * (a comissão sai daqui)';
   function situacao(v) {
     r.status = v;
     for (const s of ['em_andamento', 'orcamento']) el('os-sit-' + s).setAttribute('aria-pressed', s === v);
@@ -276,7 +276,7 @@
     const falta = !(r.cliente && r.cliente.nome) ? 'Escolha o cliente.'
       : !r.dataAbertura ? 'Ponha a data de abertura.'
       : !(r.descricaoServico.trim() || r.itens.length) ? 'Escreva o serviço ou ponha um item.'
-      : !r.tecnicos.length && !noOrcamento(r) ? 'Escolha o técnico (ou RCM, se não for de ninguém).' : null;
+      : !r.tecnicos.length && !emAberto(r) ? 'Escolha o técnico (ou RCM, se não for de ninguém).' : null;
     if (falta) return RCM.toast(falta, 'error');
     salvando = true;
     const b = el('os-salvar');
@@ -322,7 +322,7 @@
     const itens = (o.itens || []).map(i => ({ qtd: q(i.quantidade), cod: i.codigo || '', descricao: String(i.descricao || '').replace(/^-\s*/, ''),
       unit: RCM.moeda(i.valorUnitario), total: RCM.moeda(i.valorTotal) }));
     return {
-      titulo: noOrcamento(o) ? 'ORÇAMENTO DE SERVIÇO' : 'ORDEM DE SERVIÇO', numero: o.numeroOS || '', cls_valor: semValores ? 'semvalor' : '', cls_itens: itens.length ? '' : 'vazio', itens,
+      titulo: 'ORDEM DE SERVIÇO', numero: o.numeroOS || '', cls_valor: semValores ? 'semvalor' : '', cls_itens: itens.length ? '' : 'vazio', itens,
       cliente_nome: (o.cliente || {}).nome || c.nome || '', cliente_doc: docTxt, cliente_end: RCM.endereco(c) || o.cidade || '',
       cliente_fone: RCM.fone(c.celular) || RCM.fone(c.telefone), data: RCM.dataBr(o.dataAbertura), conclusao: RCM.dataBr(o.dataConclusao) || '___/___/______',
       tecnicos: (o.tecnicos || []).join(', '), descricao: o.descricaoServico || '', total_geral: RCM.moeda(o.valorTotal),

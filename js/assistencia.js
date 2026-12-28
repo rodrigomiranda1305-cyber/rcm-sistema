@@ -1,6 +1,7 @@
-// assistencia.js — Assistência Técnica: quadro por etapa, OS numa tela só, garantias e notas de serviço
+// assistencia.js — Assistência Técnica: quadro por etapa, OS numa tela só, garantias, notas de serviço e comissão
 // (25/12/2026, Bloco 2 do PLANO - Contas e Assistência).
-// A etapa da OS é o mesmo campo de sempre (status): orcamento → em_andamento → concluido, e "cancelado" = o cliente não aprovou.
+// A etapa da OS é o mesmo campo de sempre (status): orcamento (na tela, "Em aberto") → em_andamento → concluido, e "cancelado" = o cliente não aprovou.
+// A comissão do técnico entra sozinha no dia em que a OS vai para "Em andamento" (Rodrigo, 28/12/2026).
 // Quem muda a etapa é o banco (rpc os_etapa, supabase/assistencia_2512.sql): nota emitida, conta lançada e dinheiro recebido seguram.
 // A lista completa continua no app.js. O dinheiro é do contas.js; emitir a nota é do os.js; aqui a nota só aparece e ganha a OS dela.
 (function () {
@@ -15,7 +16,7 @@
   let aba = 'quadro';
   let garantias = [], notas = [], lidoEm = 0, lendo = null, naoLeu = false;
   let atual = null, veioDe = 'assistencia-tecnica', desenhada = '';   // a OS aberta
-  let vista = { resolvidas: false, busca: '', mes: '', semOS: false };
+  let vista = { resolvidas: false, busca: '', mes: '', semOS: false, comissao: '' };
   let g = null;                        // garantia no formulário
   let mexida = null;                   // cartão que acabou de mudar de coluna
 
@@ -125,7 +126,7 @@
   }
 
   // ── Passar de etapa ────────────────────────────────────────────────────────
-  const DITO = { servico: 'em serviço', pronta: 'pronta', recebida: 'recebida', orcamento: 'voltou a orçamento', cancelada: 'não aprovou', deve_cobrar: 'deve cobrar', nao_cobrar: 'sem o "deve cobrar"', a_receber: 'recebimento desfeito' };
+  const DITO = { servico: 'em andamento', pronta: 'pronta', recebida: 'recebida', orcamento: 'voltou para em aberto', cancelada: 'não aprovou', deve_cobrar: 'deve cobrar', nao_cobrar: 'sem o "deve cobrar"', a_receber: 'recebimento desfeito' };
 
   // O caminho de volta de cada passo: [etapa, dados].
   function volta(antes, para) {
@@ -146,7 +147,7 @@
     const dados = await RCM.q(sb().rpc('os_etapa', { p_os: id, p_para: para, p }));
     Storage._aplicar('ordensServico', id, dados);
     const conta = s => !['orcamento', 'cancelado'].includes(s);
-    if (conta(etapa(antes)) !== conta(etapa(dados))) await _sincronizarAssistenciaOS(dados);   // a comissão do técnico entra quando o cliente aprova
+    if (conta(etapa(antes)) !== conta(etapa(dados))) await _sincronizarAssistenciaOS(dados);   // a comissão entra (ou sai) junto com a etapa
     return antes;
   }
 
@@ -198,7 +199,7 @@
   }
 
   // ── A página: abas e quadro ────────────────────────────────────────────────
-  const ABAS = [['quadro', 'Quadro'], ['lista', 'Lista completa'], ['garantias', 'Garantias', 'garantias'], ['notas', 'Notas de serviço', 'nfse_notas']];
+  const ABAS = [['quadro', 'Quadro'], ['lista', 'Lista completa'], ['garantias', 'Garantias', 'garantias'], ['notas', 'Notas de serviço', 'nfse_notas'], ['comissao', 'Comissão', 'comissoes_vendas']];   // comissão: quem vê a aba Comissões
 
   function desenhar() {   // chamada no fim de renderizarAssistenciaTecnica (app.js)
     if (!el('as-abas')) return;
@@ -206,7 +207,7 @@
     const conta = { garantias: garantias.filter(x => x.situacao === 'aberta').length, notas: notas.filter(semDona).length };
     el('as-abas').innerHTML = minhas.map(([id, t]) => `<button class="ct-pilula" aria-pressed="${aba === id}" onclick="RCM_ASSIST.aba('${id}')">${t}${conta[id] ? ` <span class="as-n">${conta[id]}</span>` : ''}</button>`).join('');
     for (const [id] of ABAS) el('as-' + id).hidden = id !== aba;
-    ({ quadro, lista: () => {}, garantias: telaGarantias, notas: telaNotas })[aba]();
+    ({ quadro, lista: () => {}, garantias: telaGarantias, notas: telaNotas, comissao: telaComissao })[aba]();
     if (Date.now() - lidoEm > 60000 && !lendo) carregar().then(() => { if (paginaAtual === 'assistencia-tecnica') desenhar(); });
   }
 
@@ -217,7 +218,7 @@
   function etiquetas(o) {
     const t = [], e = etapa(o);
     if (o.recebimento === 'deve_cobrar') t.push(tag('Deve cobrar', 'as-r'));
-    if (e !== 'concluido' && o.falta) t.push(tag(esc('Falta ' + curto(o.falta, 60)), 'as-a')); else if (e === 'orcamento') t.push(tag('Falta o cliente aprovar', 'as-a'));
+    if (e !== 'concluido' && o.falta) t.push(tag(esc('Falta ' + curto(o.falta, 60)), 'as-a'));
     if (e === 'em_andamento' && !(o.tecnicos || []).length) t.push(tag('Falta o técnico', 'as-a'));
     if (e !== 'orcamento' && o.onde) t.push(tag(esc('Está ' + curto(o.onde, 40))));
     if (e !== 'concluido' && o.recebimento === 'recebido') t.push(tag('Já recebida', 'ct-tag-g'));
@@ -233,7 +234,7 @@
   function cartao(o, hoje) {
     const e = etapa(o), d = entre(desde(o) || hoje, hoje);
     const bt = (para, t, c = 'ct-bt') => `<button class="${c}" onclick="RCM_ASSIST.passar('${esc(o.id)}', '${para}')">${t}</button>`;
-    const acao = e === 'orcamento' ? bt('servico', 'Cliente aprovou') : e === 'em_andamento' ? bt('pronta', 'Terminou') : bt('recebida', n(o.valorTotal) > 0 ? 'Recebi' : 'Encerrar');
+    const acao = e === 'orcamento' ? bt('servico', 'Pôr em andamento') : e === 'em_andamento' ? bt('pronta', 'Terminou') : bt('recebida', n(o.valorTotal) > 0 ? 'Recebi' : 'Encerrar');
     return `<article class="as-cartao${mexida === o.id ? ' as-mexida' : ''}">
       <header><button class="as-quem" onclick="RCM_ASSIST.abrir('${esc(o.id)}')">${esc(curto(cliente(o), 46))}</button><small class="${d >= PARADA ? 'ct-r' : ''}">${tempo(d)}</small></header>
       <p>${esc(curto(servico(o), 90))}</p>
@@ -258,8 +259,8 @@
     const hoje = RCM.hoje(), c = colunas(Storage.getOrdensServico(), garantias, hoje), soma = l => l.reduce((s, o) => s + n(o.valorTotal), 0);
     const col = (t, sub, lista, valor, html) => `<section class="as-col${lista.length ? '' : ' as-col-vazia'}"><div class="as-topo"><h2>${t}</h2><span>${lista.length}</span></div><small>${sub}</small>
       <strong class="as-soma">${valor ? M(valor) : '&nbsp;'}</strong>${lista.map(html).join('')}</section>`;
-    el('as-quadro').innerHTML = col('Orçamento', 'esperando o cliente aprovar', c.orcamento, soma(c.orcamento), o => cartao(o, hoje))
-      + col('Em serviço', 'aprovado, fazendo', c.servico, soma(c.servico), o => cartao(o, hoje))
+    el('as-quadro').innerHTML = col('Em aberto', 'ainda não começou', c.orcamento, soma(c.orcamento), o => cartao(o, hoje))
+      + col('Em andamento', 'fazendo', c.servico, soma(c.servico), o => cartao(o, hoje))
       + (RCM_ACESSO.ve('garantias') ? col('Garantia', 'peça ou serviço na garantia', c.garantia, 0, x => cartaoGarantia(x, hoje)) : '')
       + col('Pronta', 'falta receber', c.pronta, c.pronta.reduce((s, o) => s + falta(o), 0), o => cartao(o, hoje));
     mexida = null;
@@ -294,9 +295,9 @@
   const retrato = () => JSON.stringify([Storage.getOrdemServico(atual), notas.filter(x => x.os === atual), garantias.filter(x => x.os === atual)]);
 
   function passos(o) {
-    const e = etapa(o), foiOrc = !!o.aprovadaEm || ['orcamento', 'cancelado'].includes(e), dm = t => t ? RCM.dataBr(dia(t)).slice(0, 5) : '';
-    const l = [[foiOrc ? 'Orçamento' : 'Aberta', true, dm(o.dataAbertura)],
-      ['Em serviço', ['em_andamento', 'concluido'].includes(e), foiOrc ? dm(o.aprovadaEm) : dm(o.dataAbertura)],
+    const e = etapa(o), dm = t => t ? RCM.dataBr(dia(t)).slice(0, 5) : '';
+    const l = [['Aberta', true, dm(o.dataAbertura)],
+      ['Em andamento', ['em_andamento', 'concluido'].includes(e), dm(o.aprovadaEm || o.dataAbertura)],
       ['Pronta', e === 'concluido', dm(o.dataConclusao)],
       [n(o.valorTotal) > 0 ? 'Recebida' : 'Encerrada', o.recebimento === 'recebido', dm(o.dataRecebimento)]];
     return `<ol class="as-passos">${l.map(([t, sim, d]) => `<li class="${sim ? 'as-sim' : ''}"><strong>${t}</strong><small>${sim ? d || '&nbsp;' : 'falta'}</small></li>`).join('')}</ol>`;
@@ -305,7 +306,7 @@
   function acoes(o, temNota) {
     const e = etapa(o), rec = o.recebimento, l = [];
     const b = (para, t, c) => l.push(`<button class="${c || 'btn-secondary'}" onclick="RCM_ASSIST.passar('${esc(o.id)}', '${para}')">${t}</button>`);
-    if (e === 'orcamento') { b('servico', 'Cliente aprovou', 'btn-primary'); b('cancelada', 'Não aprovou'); }
+    if (e === 'orcamento') { b('servico', 'Pôr em andamento', 'btn-primary'); b('cancelada', 'Não aprovou'); }
     if (e === 'cancelado') b('servico', 'Aprovou depois', 'btn-primary');
     if (e === 'em_andamento') b('pronta', 'Terminou', 'btn-primary');
     if (['em_andamento', 'concluido'].includes(e) && rec !== 'recebido') b('recebida', n(o.valorTotal) > 0 ? 'Recebi' : 'Encerrar', e === 'concluido' ? 'btn-primary' : '');
@@ -313,8 +314,8 @@
       if (rec === 'deve_cobrar') b('nao_cobrar', 'Tirar o "deve cobrar"'); else if (rec !== 'recebido' && rec !== 'parcial') b('deve_cobrar', 'Deve cobrar');
     }
     if (rec === 'recebido') b('a_receber', 'desfazer o recebimento', 'ct-lk');
-    if (e === 'concluido') b('servico', 'voltar para em serviço', 'ct-lk');
-    if (e === 'em_andamento' && !temNota && !['recebido', 'parcial'].includes(rec)) b('orcamento', 'voltar a orçamento', 'ct-lk');
+    if (e === 'concluido') b('servico', 'voltar para em andamento', 'ct-lk');
+    if (e === 'em_andamento' && !temNota && !['recebido', 'parcial'].includes(rec)) b('orcamento', 'voltar para em aberto', 'ct-lk');
     return l.join('');
   }
 
@@ -577,7 +578,36 @@
     } catch (e) { if (w) w.close(); RCM.toast(e.message, 'error'); }
   }
 
+  // ── Comissão (Rodrigo, 28/12/2026) ─────────────────────────────────────────
+  // O que cada OS deu a cada técnico. Não se lança aqui nem na aba Comissões: a OS entra sozinha (_sincronizarAssistenciaOS, app.js).
+  // A conta é a mesma da aba Comissões (_calcComissoes). Linha antiga, lançada à mão antes de a OS existir aqui, ainda dá para editar.
+  function telaComissao() {
+    const todas = Storage.getAssistencias(), hoje = RCM.hoje().slice(0, 7), meses = [...new Set([hoje, ...todas.map(a => a.mesAno).filter(Boolean)])].sort().reverse();
+    if (!meses.includes(vista.comissao)) vista.comissao = hoje;
+    const mes = vista.comissao, d = _calcComissoes(mes), l = todas.filter(a => a.mesAno === mes).sort((a, b) => (a.data || '') < (b.data || '') ? 1 : -1);
+    const soma = x => x.reduce((s, a) => s + n(a.valorBruto), 0), abertas = Storage.getOrdensServico().filter(o => etapa(o) === 'orcamento');
+    const pct = v => (v * 100).toLocaleString('pt-BR') + '%', liquido = soma(l) * 0.8;
+    const quem = [...d.tecnicos.filter(t => d.tecLiq[t] > 0).sort((a, b) => d.tecLiq[b] - d.tecLiq[a]).map(t => [t, `${pct(_faixaAssistencia(d.tecLiq[t]))} de ${M(d.tecLiq[t])}`, d.comTecAssist[t]]),
+      ...(liquido > 0 ? [['Augusto', `5% de ${M(liquido)}`, d.comAugAssist], ['Rodrigo, gerente', `10% de ${M(liquido)}`, d.comRodAssist]] : [])];
+    const parte = a => n(a.valorBruto) * 0.8 / Math.max(1, (a.tecnicos || []).length);
+    const ganhos = a => (a.tecnicos || []).map(t => `<span>${esc(t)} <strong>${M(parte(a) * _faixaAssistencia(d.tecLiq[t]))}</strong></span>`).join('') || tag('Falta o técnico', 'as-a');
+    el('as-comissao').innerHTML = `<div class="ct-barra as-barra"><select class="ct-pilula" aria-label="Mês" onchange="RCM_ASSIST.comissao(this.value)">${meses.map(m => `<option value="${m}" ${m === mes ? 'selected' : ''}>${nomeMes(m.slice(5) + '/' + m.slice(0, 4))}</option>`).join('')}</select></div>
+      <p class="ct-dica">A OS entra aqui sozinha, no dia em que vai para "Em andamento".${abertas.length ? ` Em aberto, ainda sem contar: ${abertas.length}${soma(abertas.map(o => ({ valorBruto: o.valorTotal }))) > 0 ? ', ' + M(soma(abertas.map(o => ({ valorBruto: o.valorTotal })))) : ''}.` : ''}</p>
+      ${quem.length ? `<div class="as-ganhos">${quem.map(([t, conta, v]) => `<div><span>${esc(t)}</span><strong>${M(v)}</strong><small>${conta}</small></div>`).join('')}</div>` : ''}
+      ${l.length ? `<p class="ct-dica">${plural(l.length, 'assistência', 'assistências')}, ${M(soma(l))}. O líquido é 80% do valor.</p><div class="ct-lst">${l.map(a => {
+        const o = a.osId && Storage.getOrdemServico(a.osId), c = esc(nome(a.cliente));
+        return `<div class="as-cm"><small>${a.data ? RCM.dataBr(a.data).slice(0, 5) : '-'}</small><span class="ct-quem">${o ? `<button class="as-quem" onclick="RCM_ASSIST.abrir('${esc(o.id)}')">${c}</button>` : `<strong>${c}</strong>`}<small>${esc(curto(frase(a.descricao) || (o ? servico(o) : 'Sem descrição'), 110))}</small></span>
+          <span class="as-divide">${ganhos(a)}</span><span class="ct-valor"><strong>${n(a.valorBruto) > 0 ? M(a.valorBruto) : 'sem cobrança'}</strong>${n(a.valorBruto) > 0 ? `<small>líquido ${M(n(a.valorBruto) * 0.8)}</small>` : ''}</span>
+          ${o ? '' : `<span class="as-bts"><button class="ct-lk" onclick="abrirEditarAssistencia('${esc(a.id)}')">editar</button><button class="ct-lk as-apaga" onclick="deletarAssistenciaComissao('${esc(a.id)}')">excluir</button></span>`}</div>`;
+      }).join('')}</div>` : vazio('Nenhuma assistência neste mês', 'Quando uma OS for para "Em andamento", ela aparece aqui.')}`;
+  }
+
+  function verComissao(mes) {
+    vista.comissao = mes; aba = 'comissao';
+    if (paginaAtual === 'assistencia-tecnica') desenhar(); else navegarPara('assistencia-tecnica');
+  }
+
   window.RCM_PAGINAS['os'] = pagina;
   window.RCM_ASSIST = { desenhar, aba: trocarAba, abrir, atualizar, passar, guardar, onde, anotar, tirarAnotacao, garantia, acionar, resolver,
-                        resolvidas: r => { vista.resolvidas = r; telaGarantias(); }, donaDaNota, jaTemNota, pdfNota, carregar, CALC };
+                        resolvidas: r => { vista.resolvidas = r; telaGarantias(); }, donaDaNota, jaTemNota, pdfNota, comissao: verComissao, carregar, CALC };
 })();

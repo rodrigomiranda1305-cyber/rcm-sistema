@@ -25,7 +25,7 @@
     produtos: { mudar: ['RCM_CATALOGO.foto('], incluir: ['RCM_CATALOGO.editar()', 'RCM_CATALOGO.salvar(', 'RCM_CATALOGO.puxar(', 'RCM_CATALOGO.criar('] },
     clientes: { incluir: ['RCM_CLIENTES.novo('] },
     comissoes_vendas: { incluir: ['salvarVendaComissao('], apagar: ['deletarVendaComissao('] },
-    comissoes_assistencias: { incluir: ['salvarAssistenciaComissao('], apagar: ['deletarAssistenciaComissao('] },
+    comissoes_assistencias: { mudar: ['abrirEditarAssistencia('], apagar: ['deletarAssistenciaComissao('] },
     comissoes_montagens: { incluir: ['salvarMontagemComissao('], apagar: ['deletarMontagemComissao('] },
     estoque_usados: { incluir: ['abrirFormEstoque('], apagar: ['deletarItemEstoque('] },
     maquinas: { mudar: ['editarMaquina(', 'reabrirMaquina(', 'adicionarAnotacaoMaquina('], incluir: ['abrirModalNovaMaquina('], apagar: ['deletarMaquina('] },

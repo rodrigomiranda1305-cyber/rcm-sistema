@@ -83,8 +83,8 @@
     }
     for (const o of t.os) {
       if (o.status === 'cancelado') continue;
-      if (o.status === 'orcamento') {   // o cliente ainda não aprovou: não deve nada
-        l.push({ ordem: 4, tipo: 'Assistência', texto: curto(o.servico || itensTxt(o.itens) || 'OS ' + o.numero), nota: `orçamento de ${RCM.dataBr(o.abertura)}, esperando o cliente aprovar`, valor: Number(o.valor) || null, os: o.id });
+      if (o.status === 'orcamento') {   // em aberto, ainda não começou: não deve nada
+        l.push({ ordem: 4, tipo: 'Assistência', texto: curto(o.servico || itensTxt(o.itens) || 'OS ' + o.numero), nota: `em aberto desde ${RCM.dataBr(o.abertura)}, ainda não começou`, valor: Number(o.valor) || null, os: o.id });
         continue;
       }
       const andando = o.status !== 'concluido', deve = o.recebimento !== 'recebido' && Number(o.valor) > 0;
@@ -164,7 +164,7 @@
     for (const a of t.avulsos) l.push({ tipo: 'compras', data: a.data || a.vencimento, nome: frase(a.o_que || 'Sem pedido'), texto: `título ${a.titulo}`, valor: a.valor,
       sit: dinheiro({ ...a, vencido: a.vencimento < t.hoje ? a.saldo : 0 }), x: { parcelas: [a], itens: [] } });
     for (const o of t.os) l.push({ tipo: 'assistencias', data: o.abertura, nome: 'Assistência', texto: curto(o.servico || itensTxt(o.itens) || 'OS ' + o.numero), valor: Number(o.valor) || null,
-      sit: o.status === 'orcamento' ? ['esperando aprovar', 'meio'] : o.status === 'cancelado' ? ['não aprovou', 'nada'] : Number(o.valor) > 0 ? RECEB[o.recebimento] || ['', ''] : [o.status === 'concluido' ? 'sem cobrança' : 'em andamento', 'nada'], x: o });
+      sit: o.status === 'orcamento' ? ['em aberto', 'meio'] : o.status === 'cancelado' ? ['não aprovou', 'nada'] : Number(o.valor) > 0 ? RECEB[o.recebimento] || ['', ''] : [o.status === 'concluido' ? 'sem cobrança' : 'em andamento', 'nada'], x: o });
     for (const o of t.orcamentos) l.push({ tipo: 'orcamentos', data: dia(o.criado_em), nome: `Orçamento ${o.codigo}`, texto: itensTxt(o.itens) || 'sem item', valor: Number(o.total) || null, sit: SIT_ORC[o.situacao] || ['', ''], x: o });
     for (const n of t.notas) l.push({ tipo: 'notas', data: n.data, nome: `Nota ${n.numero}`, texto: [frase(n.natureza || 'Venda'), itensTxt(n.itens.map(i => ({ ...i, descricao: i.nome })))].filter(Boolean).join(': '), valor: n.valor,
       sit: n.cancelada ? ['cancelada', 'ruim'] : ['emitida', 'nada'], x: n });
