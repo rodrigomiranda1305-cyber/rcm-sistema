@@ -2023,6 +2023,7 @@ function habilitarEdicaoOS(id) {
     ? (o.recebimentoEntrega > 0 ? formatarMoedaInput(o.recebimentoEntrega) : '')
     : (o.recebimentoEntrega || '');
 
+  const contaPelaAbertura = !o.aprovadaEm && !['orcamento', 'cancelado'].includes(o.status);   // nasceu em andamento (Storage.getAssistencias)
   const tecs = o.tecnicos || [];
   const tecCheckboxes = TECNICOS_OS_LISTA.map(t =>
     `<label class="checkbox-label"><input type="checkbox" name="edit-os-tec" value="${t}" ${tecs.includes(t) ? 'checked' : ''}> ${t}</label>`
@@ -2031,7 +2032,11 @@ function habilitarEdicaoOS(id) {
   const corpo = `
     <div class="modal-info-grid" style="margin-bottom:16px">
       <div class="info-item"><span class="info-label">Nº OS</span><span class="info-value">#${o.numeroOS || '—'}</span></div>
-      <div class="info-item"><span class="info-label">Data de Abertura</span><span class="info-value">${formatarData(o.dataAbertura)}</span></div>
+      <div class="info-item">
+        <label class="edit-label" for="edit-os-data" style="margin-bottom:4px;display:block">Data de Abertura</label>
+        <input type="date" id="edit-os-data" class="edit-input" value="${esc((o.dataAbertura || '').slice(0, 10))}">
+        ${contaPelaAbertura ? '<small class="form-note">A comissão conta por esta data.</small>' : ''}
+      </div>
       <div class="info-item" style="grid-column:1/-1">
         <label class="edit-label" style="margin-bottom:4px;display:block">Nome do Cliente</label>
         <input type="text" id="edit-os-cliente-nome" class="edit-input" value="${esc(o.cliente?.nome || '')}" placeholder="Nome do cliente">
@@ -2143,6 +2148,10 @@ async function salvarEdicaoOS(id) {
   const atual = Storage.getOrdemServico(id);
   if (!atual) return;
   const o = JSON.parse(JSON.stringify(atual));  // cópia: se o banco recusar, a tela continua com a OS certa
+
+  const dataAbertura = document.getElementById('edit-os-data')?.value || '';
+  if (!/^20\d\d-/.test(dataAbertura)) { mostrarToast('Ponha a data de abertura, com o ano de 4 números.', 'warning'); return; }
+  o.dataAbertura = dataAbertura;
 
   const totalItens  = itensEdicaoOSTemp.reduce((s, it) => s + (Number(it.valorTotal) || 0), 0);
   const valorManual = parseBR(document.getElementById('edit-os-valor-total')?.value || '');
