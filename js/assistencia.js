@@ -49,16 +49,17 @@
   function colunas(ordens, gars, hoje) {
     const abertas = gars.filter(x => x.situacao === 'aberta');
     const so = new Set(abertas.map(x => x.os).filter(Boolean));
-    const c = { orcamento: [], servico: [], garantia: [...abertas].sort((a, b) => a.aberta_em < b.aberta_em ? -1 : 1), pronta: [] };
+    const c = { orcamento: [], servico: [], garantia: [...abertas].sort((a, b) => String(b.aberta_em).localeCompare(String(a.aberta_em))), pronta: [] };
     for (const o of ordens) {
       if (so.has(o.id) && !n(o.valorTotal)) continue;
       if (etapa(o) === 'orcamento') c.orcamento.push(o);
       else if (etapa(o) === 'em_andamento') c.servico.push(o);
       else if (etapa(o) === 'concluido' && o.recebimento !== 'recebido') c.pronta.push(o);
     }
-    const cobrar = o => o.recebimento === 'deve_cobrar' ? 0 : 1;   // quem já deve pagar vem primeiro (Rodrigo, 21/12); depois, o mais parado
-    const parada = (a, b) => cobrar(a) - cobrar(b) || entre(desde(b) || hoje, hoje) - entre(desde(a) || hoje, hoje);
-    c.orcamento.sort(parada); c.servico.sort(parada); c.pronta.sort(parada);
+    // Ordem dele (28/12/2026): em cima quem deve pagar, do mais antigo para o mais novo; embaixo os outros, do mais novo para o mais antigo.
+    const deve = o => o.recebimento === 'deve_cobrar', dias = o => entre(desde(o) || hoje, hoje);
+    const ordem = (a, b) => deve(b) - deve(a) || (deve(a) ? dias(b) - dias(a) : dias(a) - dias(b));
+    c.orcamento.sort(ordem); c.servico.sort(ordem); c.pronta.sort(ordem);
     return c;
   }
 
