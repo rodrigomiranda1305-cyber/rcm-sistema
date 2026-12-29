@@ -232,10 +232,15 @@
           <div id="ctl-syn-res" style="margin-top:6px"></div>
         </div>` : `
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-          <span class="badge">Código ${p.codigo}</span><span class="badge">${UMA[p.categoria]}</span>
+          <span class="badge">Código ${p.codigo}</span>${p.categoria === 'servico' ? `<span class="badge">${UMA.servico}</span>` : ''}
           ${p.codigo_syndata ? `<span class="badge badge-entregue">Syndata ${p.codigo_syndata}</span>` : '<span class="badge">só aqui</span>'}
           <span class="form-note">mudou em ${RCM.dataHora(p.atualizado_em)}</span>
-        </div>`}
+        </div>
+        ${p.categoria === 'servico' ? '' : `
+        <div style="display:flex;gap:16px;align-items:center;margin-bottom:12px">
+          <strong>Tipo:</strong>
+          ${['maquina', 'peca'].map(k => `<label><input type="radio" name="ctl-cat" ${p.categoria === k ? 'checked' : ''} onclick="RCM_CATALOGO.mudarTipo('${k}')"> ${UMA[k]}</label>`).join('')}
+        </div>`}`}
         <form id="ctl-form" data-codigo="${codigo || ''}" data-cat="${p.categoria}" data-foto="${RCM.esc(p.foto || '')}" data-estoque="${qtdCampo(p.estoque)}">
           <input type="hidden" name="codigo_syndata" value="${p.codigo_syndata || ''}">
           ${formulario(p)}
@@ -353,7 +358,7 @@
   // ── Puxar do Syndata (cadastro, orçamento e OS) ────────────────────────────
   // Um clique no item abre a ficha já preenchida; a pessoa confere, muda o que quiser e cadastra.
   let aoSalvar = null;  // o que fazer com o item novo: pôr no orçamento ou na OS de onde ele foi puxado
-  const MAQUINA = /^(ELEVADOR|DESMONTADORA|BALANCEADORA|ALINHADOR|COMPRESSOR|PRENSA|GUINCHO|GIRAFA|MACACO|LAVADORA|RAMPA|GERADOR|PROPULSORA|CALIBRADOR|M[AÁ]QUINA)/i;
+  const MAQUINA = /^(ELEVADOR|DESMONTADORA|BALANCEADORA|ALINHADOR|COMPRESSOR|PRENSA|GUINCHO|GIRAFA|MACACO|LAVADORA|RAMPA|GERADOR|PROPULSORA|CALIBRADOR|M[AÁ]QUINA|COMP\.? AR |EQUIP\S* (.* )?TROCA )/i;
   const tipoDe = s => s.natureza === 'S' ? 'servico' : MAQUINA.test(s.nome || '') ? 'maquina' : 'peca';
 
   async function noSyndata(texto, limite = 5) {  // o que está lá e ainda não está no cadastro
@@ -404,6 +409,9 @@
     for (const [n, v] of antes) { const c = document.querySelector(`#ctl-form [name=${n}]`); if (c) c.value = v; }
     if (fotoEscolhida && document.getElementById('ctl-foto-img')) { fotoNova = fotoEscolhida; mostrarFoto(URL.createObjectURL(fotoEscolhida)); }
   }
+
+  // Item já cadastrado: máquina vira peça e vice-versa ao salvar (29/12/2026). Serviço fica de fora: não tem NCM nem estoque.
+  function mudarTipo(k) { document.getElementById('ctl-form').dataset.cat = k; }
 
   let achadosSyn = [];
   async function procurarSyndata(texto) {
@@ -484,7 +492,7 @@
       if (!codigo) {  // mostra o item que acabou de entrar
         document.getElementById('ctl-busca').value = String(cod);
         if (divisao && divisao !== reg.categoria) { dividir(reg.categoria); return; }
-      }
+      } else if (DIV[divisao] && divisao !== reg.categoria) { dividir(reg.categoria); return; }  // mudou de tipo: vai junto para a lista nova
       listar();
     } catch (e) {
       RCM.toast(/duplicate key|23505/.test(e.message) ? 'Esse código do Syndata já está no cadastro.' : e.message, 'error');
@@ -541,6 +549,6 @@
   }
 
   window.RCM_PAGINAS['catalogo'] = pagina;
-  window.RCM_CATALOGO = { dividir, listar, editar, salvar, maisCor, usarSyndata, puxar, criar, trocarTipo, noSyndata, htmlSyndata, foto, movimentos, esquecerFornecedores };
+  window.RCM_CATALOGO = { dividir, listar, editar, salvar, maisCor, usarSyndata, puxar, criar, trocarTipo, mudarTipo, noSyndata, htmlSyndata, foto, movimentos, esquecerFornecedores };
   window.RCM_ESTOQUE = { cartao, aposEntrega };
 })();
