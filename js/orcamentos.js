@@ -376,16 +376,30 @@
       const [l, falta] = await Promise.all([RCM.q(RCM.sb().rpc('buscar_produtos', { texto: t, limite: 8, cat: null })), RCM_CATALOGO.noSyndata(t, 5)]);
       if (n !== buscaN || !res.isConnected) return;
       res.innerHTML = l.map(p => `<div style="padding:6px 4px;border-bottom:1px solid var(--border,#eee);cursor:pointer;${p.ativo ? '' : 'opacity:.55'}" onclick="RCM_ORC.addItem(${p.codigo})">
-          <strong>${p.codigo}</strong> · ${RCM.esc(p.nome)} · <strong>${RCM.moeda(p.preco_padrao)}</strong></div>`).join('')
+          <strong>${p.codigo}</strong> · ${RCM.esc(p.nome)} · <strong>${p.preco_padrao == null ? 'sem preço' : RCM.moeda(p.preco_padrao)}</strong></div>`).join('')
         || (falta.length ? '' : '<p class="form-note">Não achei em Produtos nem no Syndata. <a href="#" onclick="RCM_CATALOGO.criar(document.getElementById(\'orc-item-busca\').value, RCM_ORC.addItem); return false"><strong>Cadastrar agora</strong></a></p>');
       res.innerHTML += RCM_CATALOGO.htmlSyndata(falta, 'RCM_ORC.addItem');
     } catch (e) { res.innerHTML = `<p class="form-note">Erro: ${RCM.esc(e.message)}</p>`; }
   }
 
+  // Item sem preço no cadastro: o banco não aceita sem valor (preparar_item_orcamento), então a tela pergunta antes (29/12).
+  // Vale só para este orçamento, como preço combinado; o cadastro não muda. Devolve {} (tem preço), { preco } ou null (desistiu).
+  async function precoQueFalta(produto) {
+    const p = await RCM.q(RCM.sb().from('produtos').select('nome, categoria, preco_atacado, preco_distrib, preco_padrao').eq('codigo', produto).single());
+    if (p.preco_padrao != null || (p.categoria !== 'servico' && (Number(p.preco_atacado) > 0 || Number(p.preco_distrib) > 0))) return {};
+    const dito = prompt(`${p.nome} está sem preço no cadastro.\nQual o valor neste orçamento? (R$)`);
+    if (dito === null) return null;
+    const preco = RCM.num(dito);
+    if (!(preco > 0)) throw new Error('Para pôr esse item, digite o valor dele.');
+    return { preco };
+  }
+
   async function addItem(produto) {
     try {
+      const valor = await precoQueFalta(produto);
+      if (!valor) return;
       const n = await RCM.q(RCM.sb().from('orcamento_itens').select('id', { count: 'exact', head: false }).eq('orcamento', atual));
-      await RCM.q(RCM.sb().from('orcamento_itens').insert({ orcamento: atual, produto, quantidade: 1, ordem: n.length + 1 }));
+      await RCM.q(RCM.sb().from('orcamento_itens').insert({ orcamento: atual, produto, quantidade: 1, ordem: n.length + 1, ...valor }));
       await abrir(atual);
       setTimeout(() => el('orc-item-busca') && el('orc-item-busca').focus(), 50);
     } catch (e) { RCM.toast(e.message, 'error'); }
