@@ -7,7 +7,7 @@
   const ABAS = {
     dashboard: null, relatorios: null, funcionarios: null, fila: null, historico: null, resumo: null, crm: null, locacoes: null, 'estoque-catalogo': null,
     clientes: 'clientes', orcamentos: 'orcamentos', pedidos: 'pedidos', produtos: 'pedidos', notas: 'notas_fiscais', comissoes: 'comissoes_vendas',
-    'assistencia-tecnica': 'ordens_servico', os: 'ordens_servico', maquinas: 'maquinas', catalogo: 'produtos', 'cad-fornecedores': 'fornecedores_cadastro', estoque: 'estoque_usados',
+    'assistencia-tecnica': 'ordens_servico', os: 'ordens_servico', maquinas: 'maquinas', catalogo: 'produtos', movimentos: 'estoque_movimentos', 'cad-fornecedores': 'fornecedores_cadastro', estoque: 'estoque_usados',
     'fin-visao': 'syndata_titulos', fornecedores: 'fornecedores', financeiro: 'fin_contas', tarefas: 'tarefas',
   };
   // telas de incluir: dependem de poder incluir, não de ver

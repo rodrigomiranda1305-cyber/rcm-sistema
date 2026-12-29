@@ -1,0 +1,12 @@
+/* movimentos.css — aba Histórico de Produtos (29/12/2026). Os filtros são os do historico.css. */
+.mv-data { display: inline-flex; align-items: center; gap: 6px; color: var(--text-light); }
+.mv-data input { padding: 9px 10px; border: 1px solid var(--border-dark); border-radius: 10px; background: #fff; font: inherit; color: var(--text); }
+.mv-quando { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.data-table th.mv-n, .data-table td.mv-n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mv-entrou { color: #166534; font-weight: 600; }
+.mv-saiu { color: #991b1b; font-weight: 600; }
+.mv-obs { font-size: 13px; color: var(--text-light); }
+.mv-quadro { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; margin: 14px 0; padding: 14px 18px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.mv-quadro > div:first-child { flex: 1 1 260px; }
+.mv-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px) { .mv-data { flex: 1 1 40%; } .mv-data input { flex: 1; min-width: 0; } }

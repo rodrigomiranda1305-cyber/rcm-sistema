@@ -345,15 +345,7 @@
     if (atual) await balde().remove([atual]);
   }
 
-  async function movimentos(codigo) {
-    const box = document.getElementById('ctl-mov');
-    try {
-      const l = await RCM.q(RCM.sb().from('estoque_movimentos').select('quando, tipo, quantidade, saldo, obs').eq('produto', codigo).order('id', { ascending: false }).limit(30));
-      box.innerHTML = l.length ? `<table class="data-table" style="margin-top:6px"><thead><tr><th>Quando</th><th>O quê</th><th>Qtd</th><th>Ficou</th></tr></thead><tbody>${l.map(m => `
-        <tr><td>${RCM.dataHora(m.quando)}</td><td>${RCM.esc(m.obs || m.tipo)}</td><td>${m.quantidade > 0 ? '+' : ''}${qtd(m.quantidade)}</td><td>${m.saldo == null ? '-' : qtd(m.saldo)}</td></tr>`).join('')}</tbody></table>`
-        : '<p class="form-note">Nenhum movimento ainda.</p>';
-    } catch (e) { box.innerHTML = `<p class="form-note">Erro: ${RCM.esc(e.message)}</p>`; }
-  }
+  const movimentos = codigo => RCM_MOV.naFicha(codigo, document.getElementById('ctl-mov'));   // js/movimentos.js
 
   // ── Puxar do Syndata (cadastro, orçamento e OS) ────────────────────────────
   // Um clique no item abre a ficha já preenchida; a pessoa confere, muda o que quiser e cadastra.
