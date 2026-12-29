@@ -244,7 +244,8 @@
     const linhas = itens.map(i => {
       const p = precos[i.produto] || {};
       const cs = corDe[i.produto] || [];
-      const tipos = p.categoria === 'servico' ? [] : [['atacado', 'atacado'], ['distrib', 'distribuidora']];
+      // só o preço que existe no cadastro: escolher um que falta era recusado pelo banco (29/12)
+      const tipos = p.categoria === 'servico' ? [] : [['atacado', 'atacado'], ['distrib', 'distribuidora']].filter(([k]) => Number(p['preco_' + k]) > 0 || i.tipo_preco === k);
       return `<tr>
         <td style="width:80px"><input type="number" min="1" step="1" value="${Number(i.quantidade)}" style="width:70px" ${dis}
               onchange="RCM_ORC.item(${i.id}, {quantidade: lerQuantidade(this)})"></td>
