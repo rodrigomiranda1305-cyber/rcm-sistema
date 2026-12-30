@@ -424,7 +424,7 @@
             ${local('cliente', `no cliente (${RCM.esc(c.cidade || '?')}/${RCM.esc(c.uf || '?')})`)} ${local('rcm', 'na RCM (Aparecida)')} ${local('outro', 'outra cidade')}
             ${nf.local === 'outro' ? `<input value="${RCM.esc(nf.outro)}" placeholder="CALDAS NOVAS - GO" style="width:auto;min-width:220px" oninput="RCM_OS.nfCampo('outro', this.value)">` : ''}
           </div></div>
-      </div>`, rodape(falta.length ? '' : '<button class="btn-primary" onclick="RCM_OS.nfConferir()">Conferir a nota</button>'));
+      </div>`, rodape(falta.length ? '' : '<button class="btn-primary" onclick="RCM_OS.nfConferir()">Conferir a nota</button>'), true);
   }
 
   function nfCampo(k, v, redesenhar) { nf[k] = v; if (redesenhar) formNota(); }
@@ -470,7 +470,7 @@
       <h3 style="margin:16px 0 6px">Descrição</h3><p style="font-weight:600">${RCM.esc(descFinal())}</p>
       <p class="form-note">O robô confere antes se esta nota já existe. Emitida, ela vale como nota fiscal; cancelar só com o Rodrigo.</p>`,
       `<button class="btn-secondary" onclick="RCM_OS.nfVoltar()">Corrigir</button>
-       <button id="nf-emitir" class="btn-success" onclick="RCM_OS.nfEmitir()">Emitir a nota agora</button>`);
+       <button id="nf-emitir" class="btn-success" onclick="RCM_OS.nfEmitir()">Emitir a nota agora</button>`, true);
   }
 
   async function nfEmitir() {

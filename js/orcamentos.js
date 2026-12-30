@@ -10,6 +10,8 @@
   const PAGTOS = ['PIX', 'Boleto', 'Cartão de crédito', 'Link de pagamento', 'Dinheiro'];
   const PODE_EXCLUIR = ['rascunho', 'cancelado'];
   let filtro = 'abertos';
+  let filtroAntes = 'abertos', buscando = false;   // começou a procurar: vale para todas as situações; limpou: volta ao filtro de antes
+  let vezLista = 0;      // só a última busca desenha a lista
   let atual = null;      // número do orçamento aberto no editor
   let meuVendedor;       // funcionário do login (vendedor padrão do orçamento novo)
 
@@ -28,37 +30,60 @@
           <div id="orc-cards" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
             <span id="orc-filtros" style="display:flex;gap:8px"></span>
-            <input id="orc-busca" class="orc-in" style="flex:1;min-width:240px" placeholder="Cliente ou número do orçamento (6012 ou O-6012) · Enter abre para alterar">
+            <input id="orc-busca" class="orc-in" style="flex:1;min-width:240px" placeholder="Cliente, cidade, item ou número (6012 ou O-6012) · Enter abre para alterar">
           </div>
           <div class="table-wrapper"><table class="data-table">
             <thead><tr><th>Nº</th><th>Cliente</th><th>Vendedor</th><th>Total</th><th>Situação</th><th>Quando</th><th></th></tr></thead>
             <tbody id="orc-lista"></tbody></table></div>
         </div>
         <div id="orc-editor" style="display:none"></div>`;
-      el('orc-busca').addEventListener('input', RCM.esperar(() => lista(), 200));
+      el('orc-busca').addEventListener('input', RCM.esperar(aoBuscar, 200));
       el('orc-busca').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); abrirPeloNumero(); } });
     }
     if (atual) abrir(atual); else lista();
   }
 
   // ── Lista ──────────────────────────────────────────────────────────────────
+  const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  // Melhoria 377: escreveu na busca, procura em todas as situações (os botões continuam servindo para estreitar).
+  function aoBuscar() {
+    const tem = !!el('orc-busca').value.trim();
+    if (tem && !buscando) { filtroAntes = filtro; filtro = 'todos'; }
+    if (!tem && buscando) filtro = filtroAntes;
+    buscando = tem;
+    lista();
+  }
+
+  // Todas as palavras têm de aparecer no cliente, na cidade, no número ou num item. Devolve null (não achou) ou o item que fez achar.
+  function achou(o, palavras) {
+    const c = o.clientes || {}, base = semAcento([nomeCli(o), c.cidade, c.uf, o.codigo].join(' '));
+    const faltam = palavras.filter(p => !base.includes(p));
+    if (!faltam.length) return '';
+    const item = (o.orcamento_itens || []).find(i => { const d = semAcento(i.descricao); return faltam.every(p => d.includes(p)); });
+    return item ? item.descricao : null;
+  }
+
   async function lista() {
     atual = null;
+    const vez = ++vezLista;
     el('orc-editor').style.display = 'none';
     el('orc-lista-tela').style.display = '';
     el('orc-filtros').innerHTML = [['abertos', 'Em aberto'], ['aprovados', 'Aprovados'], ['todos', 'Todos']].map(([k, n]) =>
       `<button class="${filtro === k ? 'btn-primary' : 'btn-secondary'}" onclick="RCM_ORC.filtrar('${k}')">${n}</button>`).join('');
     try {
       const todos = await RCM.todos(() => RCM.sb().from('orcamentos')
-        .select('numero, codigo, situacao, total, cliente, cliente_nome, enviado_em, criado_em, atualizado_em, validade, clientes(nome, cidade, uf), funcionarios(nome)')
+        .select('numero, codigo, situacao, total, cliente, cliente_nome, enviado_em, criado_em, atualizado_em, validade, clientes(nome, cidade, uf), funcionarios(nome), orcamento_itens(descricao)')
         .order('numero', { ascending: false }));
+      if (vez !== vezLista) return;
       cards(todos);
-      const txt = RCM.so(el('orc-busca').value) ? null : el('orc-busca').value.trim().toLowerCase();
-      const num = RCM.so(el('orc-busca').value);
+      const dito = el('orc-busca').value.trim();
+      const num = /^(orc-?|o-?)?\s*[\d.]+$/i.test(dito) ? RCM.so(dito) : '';   // "elevador 4 t" é texto, não o número 4
+      const palavras = num ? [] : semAcento(dito).split(/\s+/).filter(Boolean), peloItem = {};
       const ok = num ? null : { abertos: ['rascunho', 'enviado'], aprovados: ['aprovado', 'virou_pedido'], todos: null }[filtro];  // número: acha em qualquer situação
       const l = todos.filter(o => (!ok || ok.includes(o.situacao))
         && (!num || String(o.numero) === String(Number(num)))
-        && (!txt || nomeCli(o).toLowerCase().includes(txt)));
+        && (!palavras.length || (peloItem[o.numero] = achou(o, palavras)) !== null));
       el('orc-lista').innerHTML = l.length ? l.map(o => {
         const dias = o.enviado_em ? Math.floor((Date.now() - new Date(o.enviado_em)) / 864e5) : null;
         const quando = o.situacao === 'enviado' && dias != null
@@ -66,14 +91,15 @@
           : RCM.dataHora(o.atualizado_em);
         return `<tr style="cursor:pointer" onclick="RCM_ORC.abrir(${o.numero})">
           <td><strong>${o.codigo}</strong></td>
-          <td>${RCM.esc(nomeCli(o))}${o.clientes && o.clientes.cidade ? `<br><small style="color:var(--text-light)">${RCM.esc(o.clientes.cidade)}/${RCM.esc(o.clientes.uf || '')}</small>` : ''}</td>
+          <td>${RCM.esc(nomeCli(o))}${o.clientes && o.clientes.cidade ? `<br><small style="color:var(--text-light)">${RCM.esc(o.clientes.cidade)}/${RCM.esc(o.clientes.uf || '')}</small>` : ''}${peloItem[o.numero] ? `<br><small class="orc-pelo-item">tem ${RCM.esc(peloItem[o.numero])}</small>` : ''}</td>
           <td>${RCM.esc((o.funcionarios || {}).nome || '-')}</td>
           <td><strong>${RCM.moeda(o.total)}</strong></td>
           <td><span class="badge ${COR_SIT[o.situacao]}">${SIT[o.situacao]}</span></td>
           <td>${quando}</td>
           <td>${PODE_EXCLUIR.includes(o.situacao) ? `<button class="btn-danger-sm" title="Excluir este orçamento" onclick="event.stopPropagation(); RCM_ORC.excluir(${o.numero}, '${o.codigo}')">Excluir</button>` : ''}</td></tr>`;
-      }).join('') : '<tr><td colspan="7" class="empty-state">Nenhum orçamento aqui. Use "+ Novo orçamento".</td></tr>';
+      }).join('') : `<tr><td colspan="7" class="empty-state">${dito ? `Nenhum orçamento com "${RCM.esc(dito)}"${filtro === 'todos' ? ', em nenhuma situação' : ' neste filtro. Toque em Todos'}.` : 'Nenhum orçamento aqui. Use "+ Novo orçamento".'}</td></tr>`;
     } catch (e) {
+      if (vez !== vezLista) return;
       el('orc-lista').innerHTML = `<tr><td colspan="7">Erro: ${RCM.esc(e.message)}</td></tr>`;
     }
   }
@@ -106,7 +132,7 @@
       + card('Sem resposta (2+ dias)', sem.length, 'lembrar o cliente') + card('Aprovados no mês', apr.length, RCM.moeda(soma(apr)));
   }
 
-  function filtrar(k) { filtro = k; lista(); }
+  function filtrar(k) { filtro = filtroAntes = k; lista(); }
 
   // ── Novo ───────────────────────────────────────────────────────────────────
   async function vendedorDoLogin() {

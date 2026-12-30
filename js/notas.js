@@ -119,7 +119,7 @@
         ${FORMAS[n.pag] && ['boleto', 'cheque'].includes(n.pag) ? n.vencs.map((v, k) => `<input type="date" aria-label="Vencimento ${k + 1}" value="${v}" onchange="RCM_NOTAS.venc(${k}, this.value)">`).join('') + '<button type="button" class="btn-secondary" onclick="RCM_NOTAS.venc(-1)">&#43; parcela</button>' : ''}</div>
       ${Number(c.ie_indicador) === 1 ? `<label class="nf-check"><input type="checkbox" ${n.consumidor ? 'checked' : ''} onchange="RCM_NOTAS.campo('consumidor', this.checked)"> O cliente avisou que é para uso próprio (consumidor final)</label>` : ''}
       <div class="form-group"><label>Observação da nota</label><input value="${esc(n.obs)}" maxlength="400" oninput="RCM_NOTAS.campo('obs', this.value)"></div>`,
-      `${voltar}<button class="btn-primary" onclick="RCM_NOTAS.conferir()">Conferir a nota</button>`);
+      `${voltar}<button class="btn-primary" onclick="RCM_NOTAS.conferir()">Conferir a nota</button>`, true);
     if (travas.length) el('modal-body').scrollTop = 0;
   }
 
@@ -209,7 +209,7 @@
       ${r.payload.Cobranca ? `<p class="nf-obs">Parcelas: ${r.payload.Cobranca.Parcelas.map(p => `${RCM.dataBr(p.Vencimento)} ${RCM.moeda(p.Valor)}`).join(' · ')}</p>` : ''}
       <p class="nf-obs">${esc(r.payload.Observacao || '')}</p>`,
       `<button class="btn-secondary" onclick="RCM_NOTAS.corrigir()">Corrigir</button>
-       <button id="nf-ok" class="btn-success" onclick="RCM_NOTAS.pedir()">${verdade ? 'Emitir a nota agora' : 'Emitir nota de teste'}</button>`);
+       <button id="nf-ok" class="btn-success" onclick="RCM_NOTAS.pedir()">${verdade ? 'Emitir a nota agora' : 'Emitir nota de teste'}</button>`, true);
     el('modal-body').scrollTop = 0;
   }
 

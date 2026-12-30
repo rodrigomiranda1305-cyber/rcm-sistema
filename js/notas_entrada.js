@@ -126,7 +126,7 @@
       ${x.parcelas.length ? `<h3 class="nf-h3">Parcelas da nota</h3><p class="nf-obs">${x.parcelas.map(p => `${RCM.dataBr(p.data)} ${RCM.moeda(p.valor)}`).join(' · ')}<br>Só para conferir com o boleto. O A pagar continua vindo do Syndata.</p>` : ''}`,
       `<button class="btn-secondary" onclick="fecharModal()">Fechar</button><button class="btn-secondary" onclick="RCM_NOTAS.xml('${x.chave}')">Baixar XML</button>
        ${nova ? '<button class="btn-secondary" onclick="RCM_ENTRADA.semEntrada()">Não vou dar entrada</button><button id="ne-ok" class="btn-primary" onclick="RCM_ENTRADA.lancar()">Dar entrada</button>' : ''}
-       ${['lancada', 'ignorada'].includes(x.situacao) ? '<button class="btn-danger" onclick="RCM_ENTRADA.desfazer()">Desfazer</button>' : ''}`);
+       ${['lancada', 'ignorada'].includes(x.situacao) ? '<button class="btn-danger" onclick="RCM_ENTRADA.desfazer()">Desfazer</button>' : ''}`, true);
     el('modal-body').scrollTop = falta.length ? 0 : rolagem;
   }
 
@@ -179,7 +179,7 @@
 
   function semEntrada() {
     abrirModal(`NF ${d.x.numero} sem entrada`, '<div class="form-group"><label for="ne-motivo">Por quê?</label><input id="ne-motivo" maxlength="200" placeholder="Ex.: já lancei no Syndata"></div>',
-      '<button class="btn-secondary" onclick="RCM_ENTRADA.voltar()">Voltar</button><button class="btn-primary" onclick="RCM_ENTRADA.confirmarSem()">Tirar da lista</button>');
+      '<button class="btn-secondary" onclick="RCM_ENTRADA.voltar()">Voltar</button><button class="btn-primary" onclick="RCM_ENTRADA.confirmarSem()">Tirar da lista</button>', true);
     el('ne-motivo').focus();
   }
   async function confirmarSem() {

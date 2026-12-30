@@ -287,7 +287,7 @@
       <p class="form-note" style="margin-top:14px">${a.os ? 'Lá ela entra como pedido de venda, com o nº da OS na observação. ' : ''}O robô monta o pedido lá, confere se o total dá ${RCM.moeda(p.valorTotal)} e só então grava. Não gera financeiro, boleto nem nota.
         <br>Já está no Syndata? <a href="#" onclick="RCM_PED.informar('${p.id}');return false">Informar o número de lá</a></p>`,
       `<button class="btn-secondary" onclick="${a.ver}('${p.id}')">${a.voltar}</button>
-       ${a.os || p.vendedor ? '<button id="lv-ok" class="btn-success" onclick="RCM_PED.confirmarLevar()">Levar ao Syndata</button>' : ''}`);
+       ${a.os || p.vendedor ? '<button id="lv-ok" class="btn-success" onclick="RCM_PED.confirmarLevar()">Levar ao Syndata</button>' : ''}`, true);
   }
 
   function forma(i, campo, valor) {

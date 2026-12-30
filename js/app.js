@@ -1207,7 +1207,12 @@ function verDetalhes(id) {
   RCM_CONTAS.encher(p, () => verDetalhes(p.id));
 }
 
-function abrirModal(titulo, corpo, rodape) {
+// Melhoria 42: clicar fora da janela não joga fora o que foi digitado (o Cancelar e o X fecham direto, como sempre).
+// manter = a mesma janela se redesenhando com o que já foi digitado (nota, garantia): continua valendo como não salvo.
+let _modalMexido = false;
+
+function abrirModal(titulo, corpo, rodape, manter = false) {
+  if (!manter) _modalMexido = false;
   document.getElementById('modal-title').textContent = titulo;
   document.getElementById('modal-body').innerHTML = corpo;
   document.getElementById('modal-footer').innerHTML = rodape;
@@ -1216,13 +1221,25 @@ function abrirModal(titulo, corpo, rodape) {
 }
 
 function fecharModal() {
+  _modalMexido = false;
   document.getElementById('modal-overlay').style.display = 'none';
   document.body.style.overflow = '';
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('modal-overlay')?.addEventListener('click', (e) => {
-    if (e.target === document.getElementById('modal-overlay')) fecharModal();
+  const fundo = document.getElementById('modal-overlay');
+  if (!fundo) return;
+  const mexeu = e => {   // campo que só procura não conta
+    if (fundo.style.display !== 'none' && !e.target.matches('#as-busca, [type="search"]')) _modalMexido = true;
+  };
+  fundo.addEventListener('input', mexeu);
+  fundo.addEventListener('change', mexeu);
+  let apertouFora = false;   // selecionar um texto e soltar o mouse fora da janela não é clicar fora
+  fundo.addEventListener('mousedown', e => { apertouFora = e.target === fundo; });
+  fundo.addEventListener('click', e => {
+    if (e.target !== fundo || !apertouFora) return;
+    if (_modalMexido && !confirmar('O que você digitou nesta janela ainda não foi salvo.\n\nOK: sair e perder.\nCancelar: voltar e continuar.')) return;
+    fecharModal();
   });
 });
 
@@ -7660,7 +7677,8 @@ function mostrarToast(msg, tipo = 'info') {
   const container = document.getElementById('toast-container');
   const toast = document.createElement('div');
   toast.className = `toast toast-${tipo}`;
-  toast.innerHTML = `<span>${msg}</span><button onclick="this.parentElement.remove()">✕</button>`;
+  toast.innerHTML = '<span></span><button onclick="this.parentElement.remove()">✕</button>';
+  toast.firstChild.textContent = msg;   // sempre texto: o aviso traz nome de cliente e de nota, que vêm de fora e podem ter código
   container.appendChild(toast);
   setTimeout(() => toast.classList.add('toast-show'), 10);
   setTimeout(() => {

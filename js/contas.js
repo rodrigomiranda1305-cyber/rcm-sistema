@@ -159,7 +159,7 @@
   async function lancar(pre = {}) {
     if (!RCM_ACESSO.contas) return RCM.toast('A aba Contas não aparece no seu acesso.', 'warning');
     try { if (!bancos.length) bancos = await RCM.q(RCM.sb().from('contas_bancos').select('id, nome').is('ativo', true).order('ordem')); }
-    catch (e) { return RCM.toast(esc(e.message), 'error'); }
+    catch (e) { return RCM.toast(e.message, 'error'); }
     const ultimo = localStorage.getItem('rcm-contas-banco');
     f = { tipo: 'pagar', valor: null, descricao: '', vencimento: '', pessoa: '', cliente: null, os: null, pedido: null, parcelas: 1, datas: null, repete: false, depois: null, ...pre };
     f.banco = bancos.some(b => b.id === f.banco) ? f.banco : bancos.some(b => b.id === ultimo) ? ultimo : '';

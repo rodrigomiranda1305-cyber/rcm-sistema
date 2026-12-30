@@ -574,7 +574,7 @@
         <input id="as-g-outro" class="ct-in" style="margin-top:8px" aria-label="Quem paga" data-k="quem_paga" value="${outro ? esc(g.quem_paga) : ''}" placeholder="nome de quem paga" ${outro ? '' : 'hidden'}></div>
       <div class="ct-dois">${campo('as-g-onde', 'Onde está a peça', 'onde', 'na autorizada da WEG')}${campo('as-g-passo', 'O que falta', 'passo', 'Krebs mandar o motor novo')}
         ${campo('as-g-dia', 'Até quando', 'passo_dia', '', 'type="date"')}${campo('as-g-desde', 'Aberta em', 'aberta_em', '', `type="date" max="${RCM.hoje()}"`)}</div></div>`,
-      `<span class="ct-erro" id="as-erro"></span>${g.id ? '<button class="ct-lk as-apaga" id="as-apagar">apagar</button>' : ''}<button class="btn-secondary" onclick="fecharModal()">Fechar</button><button class="btn-primary" id="as-ok">Guardar</button>`);
+      `<span class="ct-erro" id="as-erro"></span>${g.id ? '<button class="ct-lk as-apaga" id="as-apagar">apagar</button>' : ''}<button class="btn-secondary" onclick="fecharModal()">Fechar</button><button class="btn-primary" id="as-ok">Guardar</button>`, true);
     const f = el('as-form');
     f.querySelectorAll('[data-k]').forEach(i => i.oninput = () => { g[i.dataset.k] = i.value; i.classList.remove('ct-ruim'); });
     f.querySelectorAll('#as-paga button').forEach(b => b.onclick = () => { g.quem_paga = b.textContent === 'outro' ? '' : b.textContent; formGarantia(); if (!g.quem_paga) el('as-g-outro').focus(); });
