@@ -37,6 +37,10 @@
 .finv-cartao-total { font-size: 15px; }
 .finv-lanc { width: 100%; font-size: 13px; }
 .finv-apagado td { color: var(--text-muted); }
+.finv-tarja { background: var(--danger-dark); color: #fff; border-radius: var(--radius); padding: 12px 18px; margin: 4px 0 14px; display: flex; gap: 4px 14px; align-items: baseline; flex-wrap: wrap; }
+.finv-tarja strong { font-size: 16px; }
+.finv-tarja span { font-size: 13px; }
+.finv-velho .finv-barra-cheia { background: #b4b4bb; }
 #finv-lista { margin-top: 10px; scroll-margin-top: 20px; }
 @media (max-width: 640px) {
   .finv-barra { grid-template-columns: 1fr 110px; }

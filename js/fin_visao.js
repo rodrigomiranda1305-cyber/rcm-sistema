@@ -200,13 +200,29 @@
     return null;
   }
 
+  const leitura = () => ['pagar', 'receber'].map(k => D.resumo[k] && D.resumo[k].leitura).filter(Boolean).sort()[0];
+
   function lido() {
-    const l = ['pagar', 'receber'].map(k => D.resumo[k] && D.resumo[k].leitura).filter(Boolean).sort()[0];
+    const l = leitura();
     if (!l) return 'Ainda sem leitura do Syndata';
     const d = new Date(l);
     const dia = iso(d) === hoje ? 'hoje' : d.toLocaleDateString('pt-BR');
     return `Syndata lido ${dia} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
   }
+
+  // Melhoria 43: passou de 24 horas sem leitura boa do Syndata, tarja vermelha no alto e gráfico cinza.
+  function avisarVelho() {
+    const el = document.getElementById('page-fin-visao'), t = document.getElementById('finv-tarja');
+    if (!D || !t) return;
+    const l = leitura(), horas = l ? (Date.now() - new Date(l).getTime()) / 3600000 : 0, velho = horas > 24;
+    el.classList.toggle('finv-velho', velho);
+    if (!velho) { t.innerHTML = ''; return; }
+    const d = new Date(l), dias = Math.floor(horas / 24);
+    const quando = `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+    t.innerHTML = `<div class="finv-tarja" role="alert"><strong>Números de ${quando}</strong>
+      <span>Sem leitura do Syndata há mais de ${dias === 1 ? '24 horas' : dias + ' dias'}. O que mudou lá depois disso não aparece aqui.</span></div>`;
+  }
+  setInterval(avisarVelho, 600000);   // aba deixada aberta de um dia para o outro também avisa
 
   function cartaoFaixa(tipo, k, rotulo, x, extra = '') {
     return `<div class="card card-link ${extra}" onclick="RCM_FINV.ver('${tipo}','${k}')" title="Ver os títulos">
@@ -237,6 +253,7 @@
       <div class="page-header"><h1>Visão geral</h1>
         <div class="finv-topo"><span class="finv-lido">${E(lido())}</span>
           <button class="btn-secondary" onclick="RCM_FINV.atualizar()">Atualizar agora</button></div></div>
+      <div id="finv-tarja"></div>
       <p class="finv-obs">Contas do Syndata, lidas 2 vezes por dia (7h30 e 13h). Protótipo: os números vão sendo ajustados.</p>
 
       <h2 class="finv-h2">A pagar <small>só o que ainda tem de pagar</small></h2>
@@ -284,6 +301,7 @@
       ${htmlCartoes()}
 
       <div id="finv-lista"></div>`;
+    avisarVelho();
   }
 
   function htmlCartoes() {
