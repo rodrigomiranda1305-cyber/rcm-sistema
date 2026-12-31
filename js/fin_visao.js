@@ -63,6 +63,31 @@
     return r;
   }
 
+  // Melhoria 248 (31/12/2026): os vencidos a receber, uma linha por cliente, do maior para o menor.
+  // Título vencido há mais de um ano vai para "antigos": pode já estar pago e sem baixa no Syndata.
+  const atraso = (venc, hoje) => Math.round((dt(hoje) - dt(venc)) / 86400000);
+  function porCliente(lista, hoje) {
+    const corte = `${hoje.slice(0, 4) - 1}${hoje.slice(4)}`;
+    const junta = l => {
+      const g = new Map();
+      for (const t of l) {
+        const nome = (t.nome || '').replace(/\s+/g, ' ').trim() || 'Sem nome', k = nome.toUpperCase();
+        if (!g.has(k)) g.set(k, { nome, total: 0, lista: [] });
+        const c = g.get(k);
+        c.total += n(t.saldo); c.lista.push(t);
+      }
+      const clientes = [...g.values()];
+      for (const c of clientes) {
+        c.lista.sort((a, b) => a.vencimento.localeCompare(b.vencimento) || n(b.saldo) - n(a.saldo));
+        c.desde = c.lista[0].vencimento; c.dias = atraso(c.desde, hoje);
+        c.formas = [...new Set(c.lista.map(t => t.tipo_doc).filter(Boolean))];
+      }
+      clientes.sort((a, b) => b.total - a.total || b.dias - a.dias || a.nome.localeCompare(b.nome));
+      return { total: clientes.reduce((s, c) => s + c.total, 0), n: l.length, clientes };
+    };
+    return { recentes: junta(lista.filter(t => t.vencimento >= corte)), antigos: junta(lista.filter(t => t.vencimento < corte)) };
+  }
+
   // "Ano passado" só aparece de 2027 em diante: a leitura do Syndata começa em 01/11/2025, e 2025 sairia pela metade
   const periodos = hoje => [['mes', 'Este mês'], ['mes_passado', 'Mês passado'], ['ano', 'Este ano'], ...(hoje >= '2027' ? [['ano_passado', 'Ano passado']] : [])];
 
@@ -157,7 +182,7 @@
     };
   }
 
-  const CALC = { calcular, faixas, periodos, pago, fixo, fluxo, cartoes, proximaFatura, chaveItem, soma, fimDoMes, mes, CATS };
+  const CALC = { calcular, faixas, porCliente, atraso, periodos, pago, fixo, fluxo, cartoes, proximaFatura, chaveItem, soma, fimDoMes, mes, CATS };
   raiz.RCM_FINV_CALC = CALC;
   if (typeof module !== 'undefined' && module.exports) module.exports = CALC;
   if (typeof document === 'undefined') return;  // Node (teste): só o cálculo
@@ -338,7 +363,41 @@
       </tbody></table></div>${l.length > 400 ? `<p class="finv-obs">Mostrando 400 de ${l.length}.</p>` : ''}`;
   }
 
+  // ── vencidos a receber, por cliente (melhoria 248) ──
+  const quantos = (x, um, varios) => `${x} ${x === 1 ? um : varios}`;
+  function tabelaClientes(g, grupo) {
+    return `<div class="table-wrapper finv-clientes"><table class="data-table"><thead><tr><th>Cliente</th><th>Atraso</th><th class="finv-num">Em aberto</th></tr></thead><tbody>
+      ${g.clientes.map((c, i) => `<tr class="finv-cli" onclick="RCM_FINV.abrirCliente('${grupo}${i}')">
+        <td><button type="button" class="finv-cli-nome" id="finv-cli-${grupo}${i}" aria-expanded="false" aria-controls="finv-tit-${grupo}${i}">${E(c.nome)}</button>
+          <span class="finv-cli-sub">${[quantos(c.lista.length, 'título', 'títulos'), ...c.formas].map(E).join(' · ')}</span></td>
+        <td>${quantos(c.dias, 'dia', 'dias')}<span class="finv-cli-sub">desde ${B(c.desde)}</span></td>
+        <td class="finv-num"><strong>${M(c.total)}</strong></td></tr>
+      <tr class="finv-cli-tit" id="finv-tit-${grupo}${i}" hidden><td colspan="3"><table class="data-table"><tbody>
+        ${c.lista.map(t => `<tr><td>${B(t.vencimento)}<span class="finv-cli-sub">${quantos(atraso(t.vencimento, hoje), 'dia', 'dias')}</span></td>
+          <td>${E(t.titulo || '')}<span class="finv-cli-sub">${[t.tipo_doc, t.plano ? t.plano_nome || t.plano : 'sem plano'].filter(Boolean).map(E).join(' · ')}</span></td>
+          <td class="finv-num">${M(t.saldo)}</td></tr>`).join('')}</tbody></table></td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+
+  function verVencidosReceber(x) {
+    const { recentes: R, antigos: A } = porCliente(x.lista, hoje);
+    const cinco = R.clientes.slice(0, 5).reduce((s, c) => s + c.total, 0);
+    const resumo = R.clientes.length > 5 ? ` Os 5 primeiros somam ${M(cinco)}, ${Math.round(cinco / x.valor * 100)}% de tudo o que venceu.` : '';
+    mostrar(`A receber, vencidos: ${M(x.valor)}`, !x.n ? '<p class="finv-obs">Nada vencido.</p>' : `
+      ${R.n ? `<p class="finv-obs">${quantos(R.clientes.length, 'cliente', 'clientes')}, do maior para o menor.${resumo} Clique no cliente para ver os títulos.</p>${tabelaClientes(R, 'r')}` : ''}
+      ${A.n ? `<h3 class="finv-h3">Vencidos há mais de um ano: ${M(A.total)}</h3>
+        <p class="finv-obs">Confira antes de cobrar: podem já estar pagos e só sem baixa no Syndata.</p>${tabelaClientes(A, 'a')}` : ''}`);
+  }
+
+  function abrirCliente(k) {
+    const linha = document.getElementById('finv-tit-' + k), botao = document.getElementById('finv-cli-' + k);
+    if (!linha || !botao) return;
+    linha.hidden = !linha.hidden;
+    botao.setAttribute('aria-expanded', String(!linha.hidden));
+  }
+
   function ver(tipo, k) {
+    if (tipo === 'receber' && k === 'vencidos') return verVencidosReceber(C.receber.vencidos);
     const nomes = { hoje: 'hoje', d7: 'próximos 7 dias', mes: 'até o fim do mês', d30: 'próximos 30 dias', vencidos: 'vencidos' };
     if (tipo === 'pagar' || tipo === 'receber') {
       const x = C[tipo][k];
@@ -479,6 +538,6 @@
 
   window.RCM_PAGINAS = window.RCM_PAGINAS || {};
   window.RCM_PAGINAS['fin-visao'] = abrir;
-  window.RCM_FINV = { ver, fixoItem, classificar, salvarPlanos, cartao, salvarCartao, lancar, salvarLanc, excluirLanc, atualizar,
+  window.RCM_FINV = { ver, abrirCliente, fixoItem, classificar, salvarPlanos, cartao, salvarCartao, lancar, salvarLanc, excluirLanc, atualizar,
     periodo: p => { periodo = p; render(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

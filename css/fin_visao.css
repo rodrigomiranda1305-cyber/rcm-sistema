@@ -41,9 +41,25 @@
 .finv-tarja strong { font-size: 16px; }
 .finv-tarja span { font-size: 13px; }
 .finv-velho .finv-barra-cheia { background: #b4b4bb; }
+/* Vencidos a receber por cliente (melhoria 248) */
+.finv-clientes { max-width: 820px; margin-top: 10px; }
+.finv-clientes th.finv-num { text-align: right; }
+.finv-clientes td { overflow-wrap: anywhere; }
+.finv-clientes td:nth-child(2) { min-width: 104px; }
+.finv-cli { cursor: pointer; }
+.finv-cli-nome { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer; }
+.finv-cli-nome::before { content: '▸'; display: inline-block; width: 16px; color: var(--text-light); }
+.finv-cli-nome[aria-expanded="true"]::before { content: '▾'; }
+.finv-cli-sub { display: block; font-size: 12px; font-weight: 400; color: var(--text-light); }
+.finv-cli-nome + .finv-cli-sub { padding-left: 16px; }
+.finv-cli-tit > td { padding: 0 0 0 16px; background: #fafafa; }
+.finv-cli-tit .data-table { font-size: 13px; background: transparent; }
+.finv-cli-tit .data-table td:first-child { white-space: nowrap; }
 #finv-lista { margin-top: 10px; scroll-margin-top: 20px; }
 @media (max-width: 640px) {
   .finv-barra { grid-template-columns: 1fr 110px; }
   .finv-barra-trilho, .finv-barra-pct { display: none; }
   .finv-cartoes { grid-template-columns: 1fr; }
+  .finv-clientes .data-table th, .finv-clientes .data-table td { padding-left: 8px; padding-right: 8px; }
+  .finv-clientes .finv-cli-tit > td { padding: 0; }
 }
