@@ -29,7 +29,6 @@ let sortState = {
   relAssistG:      { col: 'data', dir: 'asc' },
   relVendasAR:     { col: 'data', dir: 'asc' },
   relAssistAR:     { col: 'data', dir: 'asc' },
-  relV:            { col: 'data', dir: 'asc' },
   relA:            { col: 'data', dir: 'asc' },
   relPP:           { col: 'quantidade', dir: 'desc' },
   crmFin:          { col: null,   dir: 'asc'  },
@@ -112,6 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
     switch (paginaAtual) {
       case 'dashboard':    renderizarDashboard();     break;
       case 'pedidos':      renderizarPedidos();       break;
+      case 'vendas':       RCM_VENDAS.mudou();        break;
       case 'os':           RCM_ASSIST.atualizar();    break;
       case 'assistencia-tecnica': renderizarAssistenciaTecnica(); break;
       case 'produtos':     renderizarProdutos();      break;
@@ -5387,56 +5387,6 @@ function _chartContainer(id, titulo, dica) {
   </div>`;
 }
 
-// ── Gráfico de Vendas ────────────────────────────────────
-
-function _renderGraficoVendas() {
-  _destroyChart();
-  const output = document.getElementById('rel-output');
-  if (!output) return;
-  const META = 500000;
-  const meses = _ultimos6Meses();
-  const totais = meses.map(m =>
-    Storage.getPedidos()
-      .filter(p => p.data && p.data.startsWith(m))
-      .reduce((s, p) => s + (Number(p.valorTotal) || 0), 0)
-  );
-  output.innerHTML = _chartContainer(
-    'grafico-vendas',
-    'Evolução de Vendas — Últimos 6 Meses',
-    'Selecione um mês e clique em "Gerar Relatório" para ver o detalhamento.'
-  );
-  _chartInstance = new Chart(document.getElementById('grafico-vendas'), {
-    type: 'bar',
-    data: {
-      labels: meses.map(_mesLabel),
-      datasets: [
-        {
-          label: 'Valor Total',
-          data: totais,
-          backgroundColor: _CHART_COLORS.azul.bg,
-          borderColor: _CHART_COLORS.azul.border,
-          borderWidth: 1,
-          borderRadius: 4,
-          order: 2,
-        },
-        {
-          label: 'Meta (R$ 500.000)',
-          data: meses.map(() => META),
-          type: 'line',
-          borderColor: _CHART_COLORS.vermelho.border,
-          borderWidth: 2,
-          borderDash: [7, 4],
-          pointRadius: 0,
-          fill: false,
-          order: 1,
-          tension: 0,
-        }
-      ]
-    },
-    options: _chartBaseOptions()
-  });
-}
-
 // ── Gráfico de Assistências ──────────────────────────────
 
 function _renderGraficoAssistencias() {
@@ -5606,7 +5556,7 @@ const COMISSAO_GERENTE = {
 function renderizarRelatorios() {
   const now = new Date();
   const mesAtual = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  ['rel-mes', 'rel-vendas-mes', 'rel-assist-mes', 'bp-mes-seletor'].forEach(id => {
+  ['rel-mes', 'rel-assist-mes', 'bp-mes-seletor'].forEach(id => {
     const el = document.getElementById(id);
     if (el && !el.value) el.value = mesAtual;
   });
@@ -5614,7 +5564,7 @@ function renderizarRelatorios() {
 
 function selecionarTipoRelatorio(tipo) {
   tipoRelatorioAtivo = tipo;
-  ['comissoes', 'vendas', 'assistencias', 'produtos-pendentes', 'balanco'].forEach(t => {
+  ['comissoes', 'assistencias', 'produtos-pendentes', 'balanco'].forEach(t => {
     const filtros = document.getElementById('filtros-' + t);
     const btn = document.getElementById('btn-rel-' + t);
     if (filtros) filtros.style.display = t === tipo ? 'block' : 'none';
@@ -5622,8 +5572,7 @@ function selecionarTipoRelatorio(tipo) {
   });
   _destroyChart();
   document.getElementById('rel-output').innerHTML = '';
-  if (tipo === 'vendas') _renderGraficoVendas();
-  else if (tipo === 'assistencias') _renderGraficoAssistencias();
+  if (tipo === 'assistencias') _renderGraficoAssistencias();
   else if (tipo === 'balanco') {
     _balancoAtual = null;
     const btnEditar   = document.getElementById('bp-btn-editar');
@@ -5664,10 +5613,6 @@ function sortRelatorio(tabela, col) {
   }
   const output = document.getElementById('rel-output');
   if (!output) return;
-  if (tabela === 'relV') {
-    output.innerHTML = _htmlRelatorioVendas(getVal('rel-vendas-mes'), getVal('rel-vendas-status'));
-    return;
-  }
   if (tabela === 'relA') {
     output.innerHTML = _htmlRelatorioAssistencias(getVal('rel-assist-mes'), getVal('rel-assist-tecnico'));
     return;
@@ -6216,89 +6161,6 @@ function _htmlRelatorioProdutosPendentes() {
       </div>
     </div>
 
-    <div class="rel-actions no-print">
-      <button class="btn-primary" onclick="window.print()">Imprimir Relatório</button>
-    </div>
-  </div>`;
-}
-
-// ── Relatório de Vendas ──────────────────────────────────
-function gerarRelatorioVendas() {
-  const mesAno = getVal('rel-vendas-mes');
-  const statusFil = getVal('rel-vendas-status');
-  const output = document.getElementById('rel-output');
-  if (!output) return;
-  if (!mesAno) { _renderGraficoVendas(); return; }
-  _destroyChart();
-  sortState.relV = { col: 'data', dir: 'asc' };
-  output.innerHTML = _htmlRelatorioVendas(mesAno, statusFil);
-}
-
-function _statusRelLabel(p) {
-  const s = calcularStatusPedido(p);
-  if (s !== 'entregue') return s === 'parcial' ? 'Entrega Parcial' : 'Em Aberto';
-  return calcularNFPedido(p) ? 'Finalizado' : 'Entregue';
-}
-
-function _htmlRelatorioVendas(mesAno, statusFil) {
-  let pedidos = Storage.getPedidos().filter(p => p.data && p.data.startsWith(mesAno));
-
-  if (statusFil === 'aberto') {
-    pedidos = pedidos.filter(p => calcularStatusPedido(p) !== 'entregue');
-  } else if (statusFil === 'entregue') {
-    pedidos = pedidos.filter(p => calcularStatusPedido(p) === 'entregue' && !calcularNFPedido(p));
-  } else if (statusFil === 'finalizado') {
-    pedidos = pedidos.filter(p => calcularStatusPedido(p) === 'entregue' && calcularNFPedido(p));
-  }
-
-  const totalValor  = pedidos.reduce((s, p) => s + (Number(p.valorTotal) || 0), 0);
-  const totalReceb  = pedidos.reduce((s, p) => s + (p.recebimentoEntrega || 0), 0);
-
-  const sorted = sortarArray(pedidos, 'relV', (p, col) => {
-    if (col === 'data')    return p.data || '';
-    if (col === 'cliente') return (p.cliente?.nome || '').toLowerCase();
-    if (col === 'pedido')  return p.numeroPedido || '';
-    if (col === 'valor')   return p.valorTotal || 0;
-    if (col === 'receb')   return p.recebimentoEntrega || 0;
-    if (col === 'status')  return _statusRelLabel(p);
-    if (col === 'nf')      return calcularNFPedido(p) ? 1 : 0;
-    return '';
-  });
-
-  const rows = sorted.map(p => `<tr>
-    <td>${esc(p.numeroPedido || '—')}</td>
-    <td>${formatarData(p.data)}</td>
-    <td>${esc(p.cliente?.nome || '—')}</td>
-    <td>${formatarMoeda(Number(p.valorTotal) || 0)}</td>
-    <td>${formatarRecebimento(p.recebimentoEntrega)}</td>
-    <td>${_statusRelLabel(p)}</td>
-    <td>${calcularNFPedido(p) ? 'Sim' : 'Não'}</td>
-  </tr>`).join('');
-
-  return `<div class="rel-container">
-    <h2 class="rel-title">RELATÓRIO DE VENDAS — ${_relMesTexto(mesAno)}</h2>
-    <div class="rel-section">
-      <div class="table-wrapper">
-        <table class="data-table rel-table">
-          <thead><tr>
-            ${_relTh('relV','pedido','Nº Pedido')}
-            ${_relTh('relV','data','Data')}
-            ${_relTh('relV','cliente','Cliente')}
-            ${_relTh('relV','valor','Valor Total')}
-            ${_relTh('relV','receb','Receb. Entrega')}
-            ${_relTh('relV','status','Status')}
-            ${_relTh('relV','nf','NF')}
-          </tr></thead>
-          <tbody>${rows || '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:12px">Nenhum pedido no período</td></tr>'}</tbody>
-          <tfoot><tr>
-            <td colspan="3" style="text-align:right;font-weight:700;padding:8px 12px">Total</td>
-            <td style="padding:8px 12px"><strong>${formatarMoeda(totalValor)}</strong></td>
-            <td style="padding:8px 12px"><strong>${formatarMoeda(totalReceb)}</strong></td>
-            <td colspan="2"></td>
-          </tr></tfoot>
-        </table>
-      </div>
-    </div>
     <div class="rel-actions no-print">
       <button class="btn-primary" onclick="window.print()">Imprimir Relatório</button>
     </div>

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/fin_visao.css">
   <link rel="stylesheet" href="css/notas.css">
   <link rel="stylesheet" href="css/contas.css">
+  <link rel="stylesheet" href="css/vendas.css">
   <link rel="stylesheet" href="css/assistencia.css">
   <link rel="stylesheet" href="css/historico.css">
   <link rel="stylesheet" href="css/movimentos.css">
@@ -50,6 +51,7 @@
   <button class="nav-btn" data-page="clientes"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Clientes</span></button>
   <button class="nav-btn" data-page="orcamentos"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg><span>Orçamentos</span></button>
   <button class="nav-btn" data-page="pedidos"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg><span>Pedidos</span></button>
+  <button class="nav-btn" data-page="vendas"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-5 4 3 5-7"/></svg><span>Vendas</span></button>
   <button class="nav-btn" data-page="notas"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2v20l3-2 2 2 2-2 2 2 2-2 3 2V2l-3 2-2-2-2 2-2-2-2 2Z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg><span>Notas fiscais</span></button>
   <button class="nav-btn" data-page="produtos"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span>Produtos vendidos</span></button>
   <button class="nav-btn" data-page="comissoes"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg><span>Comissões</span></button>
@@ -1524,7 +1526,6 @@
 
   <div class="rel-tipo-bar">
     <button class="btn-rel-tipo active" id="btn-rel-comissoes" onclick="selecionarTipoRelatorio('comissoes')">Comissões</button>
-    <button class="btn-rel-tipo" id="btn-rel-vendas" onclick="selecionarTipoRelatorio('vendas')">Vendas</button>
     <button class="btn-rel-tipo" id="btn-rel-assistencias" onclick="selecionarTipoRelatorio('assistencias')">Assistências</button>
     <button class="btn-rel-tipo" id="btn-rel-produtos-pendentes" onclick="selecionarTipoRelatorio('produtos-pendentes')">Produtos Pendentes</button>
     <button class="btn-rel-tipo" id="btn-rel-balanco" onclick="selecionarTipoRelatorio('balanco')">Balanço Patrimonial</button>
@@ -1554,28 +1555,6 @@
     </div>
     <div style="margin-top:12px">
       <button class="btn-primary" onclick="gerarRelatorio()">Gerar Relatório</button>
-    </div>
-  </div>
-
-  <!-- Filtros: Vendas -->
-  <div class="rel-filtros" id="filtros-vendas" style="display:none">
-    <div class="form-grid">
-      <div class="form-group">
-        <label>Mês/Ano</label>
-        <input type="month" id="rel-vendas-mes">
-      </div>
-      <div class="form-group">
-        <label>Status</label>
-        <select id="rel-vendas-status">
-          <option value="">Todos</option>
-          <option value="aberto">Em Aberto</option>
-          <option value="entregue">Entregue</option>
-          <option value="finalizado">Finalizado</option>
-        </select>
-      </div>
-    </div>
-    <div style="margin-top:12px">
-      <button class="btn-primary" onclick="gerarRelatorioVendas()">Gerar Relatório</button>
     </div>
   </div>
 
@@ -1637,6 +1616,7 @@
   <div id="page-cad-fornecedores" class="page"></div>
   <div id="page-fin-visao" class="page"></div>
   <div id="page-contas" class="page"></div>
+  <div id="page-vendas" class="page"></div>
   <div id="page-orcamentos" class="page"></div>
   <div id="page-notas" class="page"></div>
   <div id="page-os-editor" class="page"></div>
@@ -2279,6 +2259,7 @@
 <script src="js/pagamento.js"></script>
 <script src="js/historico.js"></script>
 <script src="js/contas.js"></script>
+<script src="js/vendas.js"></script>
 <script src="js/assistencia.js"></script>
 <script src="js/cliente_ficha.js"></script>
 <script src="js/clientes.js"></script>
