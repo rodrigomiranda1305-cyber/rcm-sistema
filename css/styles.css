@@ -3503,6 +3503,13 @@ select:focus, input:focus, textarea:focus {
   .fc-equip td[data-r]::before { content: attr(data-r); display: block; font-size: 12px; color: var(--text-light); }
 }
 /* parcelas calculadas, embaixo da forma de pagamento do orçamento */
+/* Como o cliente paga boleto (melhoria 247): orçamento, OS e ficha */
+.pagador { margin-top: 8px; padding: 9px 12px; border: 1px solid #e5e5e5; border-radius: 8px; background: #fff; font-size: 13.5px; line-height: 1.45; }
+.pagador small { display: block; margin-top: 2px; font-size: 12px; color: var(--text-light); }
+.pagador.ok { background: #f0fdf4; border-color: #b7e4c7; } .pagador.ok strong { color: #166534; }
+.pagador.meio { background: #fffbeb; border-color: #f3d9a4; } .pagador.meio strong { color: #92400e; }
+.pagador.ruim { background: #fef2f2; border-color: #f0b4ae; } .pagador.ruim strong { color: #b42318; }
+.fc-cards + .pagador { margin: -18px 0 28px; }
 .pg-previa { margin-top: 8px; padding: 4px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 13px; }
 .pg-previa .pg { display: flex; gap: 12px; padding: 5px 0; flex-wrap: wrap; }
 .pg-previa .pg-f { flex: 0 0 200px; font-weight: 600; }

@@ -81,7 +81,7 @@
         <tbody id="os-itens"></tbody></table></div>
       ${sec(4, 'Fechamento (opcional)')}
       <div class="form-grid">
-        <div class="form-group"><label>Pagamento</label><input value="${RCM.esc(r.pagamento)}" placeholder="PIX, boleto 15 dias..." oninput="RCM_OS.campo('pagamento', this.value)"></div>
+        <div class="form-group"><label>Pagamento</label><input value="${RCM.esc(r.pagamento)}" placeholder="PIX, boleto 15 dias..." oninput="RCM_OS.campo('pagamento', this.value)"><div id="os-pagador"></div></div>
         <div class="form-group"><label>Garantia</label><input value="${RCM.esc(r.garantia)}" placeholder="90 dias" oninput="RCM_OS.campo('garantia', this.value)"></div>
         <div class="form-group"><label>Receber na entrega (R$)</label><input value="${Number(r.recebimentoEntrega) ? br(r.recebimentoEntrega) : ''}" inputmode="decimal" onchange="RCM_OS.campo('recebimentoEntrega', RCM.num(this.value) || 0)"></div>
       </div>
@@ -96,7 +96,15 @@
     desenharTecnicos();
   }
 
-  function campo(nome, valor) { r[nome] = valor; }
+  function campo(nome, valor) { r[nome] = valor; if (nome === 'pagamento') mostrarPagador(); }
+
+  // Escreveu boleto: como este cliente pagou os outros (melhoria 247). cliTela é a ficha do cadastro; sem cadastro não há o que mostrar.
+  function mostrarPagador() {
+    const alvo = el('os-pagador');
+    if (!alvo) return;
+    if (r.cliente && cliTela && RCM_FICHA.temBoleto(r.pagamento)) RCM_FICHA.pagador(cliTela.codigo, 'os-pagador');
+    else { alvo.dataset.cliente = ''; alvo.innerHTML = ''; }
+  }
 
   // Em aberto (status "orcamento"): não soma no "a receber", e a comissão só entra no dia em que for para "Em andamento" (js/assistencia.js).
   const emAberto = o => o.status === 'orcamento';
@@ -124,6 +132,7 @@
   function desenharCliente() {
     const alvo = el('os-cli');
     if (!alvo) return;
+    mostrarPagador();
     if (r.cliente && r.cliente.nome) {
       const c = cliTela;
       alvo.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">

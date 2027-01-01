@@ -140,6 +140,26 @@
     return l.sort((a, b) => a.comprou < b.comprou ? 1 : a.comprou > b.comprou ? -1 : 0);
   }
 
+  // Bom ou mau pagador (melhoria 247, 01/01/2027): como o cliente pagou os boletos dele, pelos títulos do Syndata.
+  // Até 3 dias depois do vencimento não é atraso (fim de semana e o prazo do banco). O que venceu há mais de um ano não conta: pode já estar
+  // pago e sem baixa. Sugere entrada ou cartão quando há boleto vencido agora, ou quando 2 ou mais atrasaram e são metade ou mais.
+  const FOLGA = 3;
+  function comoPaga(t) {
+    const passou = (de, ate) => Math.round((Date.parse(dia(ate)) - Date.parse(dia(de))) / 864e5);
+    const boletos = [...t.vendas.flatMap(v => v.parcelas || []), ...t.avulsos].filter(p => /boleto/i.test(p.forma || ''));
+    const pagos = boletos.filter(p => Number(p.saldo) <= 0 && p.pago_em), n = pagos.length;
+    const tarde = pagos.map(p => passou(p.vencimento, p.pago_em)).filter(x => x > FOLGA), a = tarde.length;
+    const deve = boletos.filter(p => Number(p.saldo) > 0 && passou(p.vencimento, t.hoje) > FOLGA && passou(p.vencimento, t.hoje) <= 365);
+    const media = a ? Math.round(tarde.reduce((s, x) => s + x, 0) / a) : 0, ruins = a + deve.length, costuma = ruins >= 2 && ruins * 2 >= n + deve.length;
+    const frases = [!n ? 'Ainda não pagou nenhum boleto desde novembro de 2025.'
+      : !a ? (n === 1 ? 'Pagou 1 boleto, em dia.' : `Pagou ${n} boletos, todos em dia.`)
+      : n === 1 ? `Pagou 1 boleto, com ${media} dias de atraso.`
+      : `Pagou ${n} boletos: ${a === n ? 'todos atrasaram' : a === 1 ? '1 atrasou' : `${a} atrasaram`}, ${a === 1 ? '' : 'em média '}${media} dias.`];
+    if (deve.length) frases.push(`Tem ${plural(deve.length, 'vencido', 'vencidos')} agora, ${RCM.moeda(deve.reduce((s, p) => s + Number(p.saldo), 0))}, desde ${RCM.dataBr(deve.map(p => p.vencimento).sort()[0])}.`);
+    const evitar = deve.length > 0 || costuma;
+    return { boletos: n + deve.length, pagos: n, atrasados: a, media, vencidos: deve.length, evitar, cor: evitar ? 'ruim' : a ? 'meio' : n ? 'ok' : 'nada', texto: frases.join(' ') };
+  }
+
   const DINHEIRO = {
     pago: ['pago', 'ok'], vencido: ['vencido', 'ruim'], falta: ['falta', 'meio'], nada: ['', ''],
   };
@@ -192,6 +212,34 @@
   }
 
   const alvo = p => p.pedido ? `RCM_FICHA.verPedido('${esc(p.pedido)}')` : p.os ? `RCM_FICHA.verOS('${esc(p.os)}')` : p.orcamento ? `RCM_ORC.verNumero(${p.orcamento})` : '';
+
+  // O quadro de como ele paga. sugere: na hora de escolher o boleto; na ficha é só a informação.
+  function pagadorHtml(t, sugere) {
+    if (!t.tem_documento) return sugere ? '<div class="pagador">Cliente sem CNPJ ou CPF no cadastro: não dá para ver como ele paga boleto.</div>' : '';
+    const p = comoPaga(t);
+    if (!sugere && !p.boletos) return '';
+    return `<div class="pagador ${p.cor}"><strong>${esc(p.texto)}</strong>${sugere && p.evitar ? ' Melhor pedir entrada ou cartão.' : ''}<small>Boletos do Syndata, lidos em ${t.leitura ? RCM.dataHora(t.leitura) : 'data desconhecida'}. Só a equipe vê.</small></div>`;
+  }
+
+  // Orçamento e OS: escolheu boleto, mostra como o cliente pagou os outros. onde = id do lugar, com data-cliente (o cliente pode trocar no meio).
+  // É só ajuda: se falhar, o lugar fica vazio e nada trava. Guarda por 5 minutos, porque o orçamento se redesenha a cada campo.
+  const visto = {};
+  async function pagador(cod, onde) {
+    cod = Number(cod) || 0;
+    const a = el(onde);
+    if (a) { a.dataset.cliente = cod; if (!visto[cod]) a.innerHTML = ''; }
+    if (!a || !cod || !veContas()) return;
+    if (!visto[cod] || Date.now() - visto[cod].quando > 3e5) {
+      try {
+        const t = await RCM.q(RCM.sb().rpc('cliente_tudo', { p_codigo: cod }));
+        if (!t) return;
+        visto[cod] = { quando: Date.now(), html: pagadorHtml(t, true) };
+      } catch (e) { console.error('como o cliente paga boleto', e); return; }
+    }
+    const alvo = el(onde);
+    if (alvo && alvo.dataset.cliente === String(cod)) alvo.innerHTML = visto[cod].html;
+  }
+  const temBoleto = texto => /boleto/i.test(texto || '');
 
   function abertoHtml(t) {
     const l = pendencias(t);
@@ -283,7 +331,7 @@
       ${pessoas.length ? `<p class="fc-dados">Contatos: ${esc(pessoas.join(', '))}</p>` : ''}
       ${c.observacoes ? `<p class="fc-obs">${esc(c.observacoes)}</p>` : ''}
       ${lojas.length ? `<div class="fc-lojas"><span>Mesma empresa:</span>${lojas.map(x => `<button onclick="RCM_FICHA.abrir(${x.codigo})" title="${esc(x.nome)}">${esc([x.cidade ? frase(x.cidade) : x.nome, x.uf].filter(Boolean).join('/'))} <small>${x.codigo}</small></button>`).join('')}</div>` : ''}
-      <div class="fc-cards">${cartoes(t)}</div>
+      <div class="fc-cards">${cartoes(t)}</div>${veContas() ? pagadorHtml(t) : ''}
       <h2 class="fc-h2">Em aberto agora</h2>${abertoHtml(t)}
       ${equipHtml(t)}
       <h2 class="fc-h2">Histórico</h2><div id="fc-historico">${historicoHtml(t)}</div>
@@ -340,5 +388,5 @@
   const doPedido = id => deQuem(Storage.getPedido(id));
   const daOS = id => deQuem(Storage.getOrdemServico(id));
 
-  window.RCM_FICHA = { abrir, mostrar, voltar, atualizar, filtrar, mais, verPedido, verOS, doPedido, daOS, contas: { pendencias, equipamentos, historico, garantiaAte, faz } };
+  window.RCM_FICHA = { abrir, mostrar, voltar, atualizar, filtrar, mais, verPedido, verOS, doPedido, daOS, pagador, temBoleto, contas: { pendencias, equipamentos, historico, garantiaAte, faz, comoPaga } };
 })();

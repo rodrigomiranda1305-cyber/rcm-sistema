@@ -319,7 +319,7 @@
         <div class="form-group" style="grid-column:1/-1"><label>Forma de pagamento * (o orçamento não sai sem ela)</label>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${PAGTOS.map(p => `<button type="button" class="${o.pagamento === p ? 'btn-primary' : 'btn-secondary'}" ${dis} onclick="RCM_ORC.campo('pagamento', '${p}')">${p}</button>`).join('')}</div>
           <input value="${RCM.esc(o.pagamento || '')}" placeholder="ou escreva: boleto 3x · 1.000 no pix + 12x no cartão" ${dis} onchange="RCM_ORC.campo('pagamento', this.value)">
-          ${previa(o)}</div>
+          <div id="orc-pagador"></div>${previa(o)}</div>
         <div class="form-group"><label>Vendedor</label><select ${dis} onchange="RCM_ORC.campo('vendedor', this.value ? Number(this.value) : null)">${vendOpts}</select></div>
         <div class="form-group"><label>WhatsApp do cliente</label>
           <input value="${RCM.esc(RCM.fone(whats))}" placeholder="(62) 9 9999-9999" inputmode="tel" ${dis} onchange="RCM_ORC.campo('whatsapp', RCM.so(this.value) || null)"></div>
@@ -350,6 +350,7 @@
   }
 
   function ligar({ o }) {
+    if (RCM_FICHA.temBoleto(o.pagamento) && !['virou_pedido', 'cancelado'].includes(o.situacao)) RCM_FICHA.pagador(o.cliente, 'orc-pagador');   // melhoria 247
     const cb = el('orc-cli-busca');
     if (cb) {
       cb.addEventListener('input', RCM.esperar(() => buscarCliente(cb.value), 250));
